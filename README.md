@@ -1,4 +1,4 @@
-<p align="center"><img src="screenshots/banner.png" alt="VICE Menu: story-mode mod menu for GTA VI, based on Kerosene by ACDevkit" width="70%"></p>
+<p align="center"><img src="screenshots/banner-jubilee.jpg" alt="A Jubilee in GTA VI with the VICE main menu open" width="100%"></p>
 
 # VICE Menu
 
@@ -14,7 +14,8 @@ below. It isn't made or supported by the Kerosene team, so please don't send the
 ![World, Teleport and the NPC Inspector](screenshots/world.png)
 ![Vehicle options, Handling and Screen Effects](screenshots/vehicle.png)
 
-*These pictures show the menu drawn outside the game, not gameplay.*
+*These pictures show the menu drawn outside the game, not gameplay. In the banner, the menu was added on top of a game
+screenshot.*
 
 ## What's different from Kerosene
 
@@ -70,6 +71,8 @@ On a controller it's RB + d-pad left (R1 + left on PlayStation). You can change 
 - **[ViceHook](https://github.com/0x000NULL/vicehook)**: the script hook it runs on.
 - **[GrandTheftMenu](https://github.com/APOTHEKKER/GrandTheftMenu)**: its feature list gave the idea for some of the
   added features. No code was taken from it.
+- **Banner:** the [Jubilee screenshot](https://gta.wiki/w/File:Jubilee-GTAVI-FrontQuarter.png) is by Monkeypolice188 on GTA
+  Wiki. Grand Theft Auto VI is © Rockstar Games, so the MIT licence doesn't cover that picture.
 - Everything else is in [THIRD-PARTY.txt](THIRD-PARTY.txt) and in the menu under Settings > About.
 
 ## Licence
