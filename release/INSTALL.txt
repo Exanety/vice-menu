@@ -1,0 +1,26 @@
+VICE Menu
+=========
+
+A story-mode mod menu for GTA VI, based on Kerosene by ACDevkit. Offline only.
+
+Install
+-------
+You need a working Kerosene install first, because VICE Menu uses the script hook that comes with it:
+https://github.com/ACDevkit/Kerosene
+
+1. Close the game.
+2. Open the port's "mods" folder, the one that already has Kerosene.asi in it.
+3. Copy everything inside this zip's "mods" folder into it and replace the files. Your settings and outfits stay.
+4. Start the game.
+
+Open the menu with F4 on Vodka, larp, LarpCity and MiniXS, F5 on Nerr, F6 on darner or F7 on VIctory.
+On a controller: RB + d-pad left.
+
+Good to know
+------------
+- The file is still called Kerosene.asi because VICE Menu replaces Kerosene. Only one of them can run.
+- Don't run Kerosene's update.bat afterwards: it can put the original menu back.
+- To go back to Kerosene, install Kerosene again.
+- Rows marked EXP haven't been fully checked in game and may do nothing.
+
+Source and licence: https://github.com/Exanety/vice-menu (MIT, see LICENSE and THIRD-PARTY.txt)

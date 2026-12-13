@@ -1,0 +1,32 @@
+# Pushing a tag like v1.0.0 builds Kerosene.asi from that tag and publishes the install zip as a release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: cmd
+        run: build.bat < nul
+      - name: Make the zip
+        shell: pwsh
+        run: |
+          $name = "VICE-Menu-$env:GITHUB_REF_NAME"
+          New-Item -ItemType Directory -Force "pkg/mods/Kerosene" | Out-Null
+          Copy-Item build/Kerosene.asi pkg/mods/
+          Copy-Item data/* pkg/mods/Kerosene/ -Recurse
+          Copy-Item release/INSTALL.txt, LICENSE, THIRD-PARTY.txt pkg/
+          Compress-Archive pkg/* "$name.zip"
+          $zip = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          (Get-Content release/NOTES.md -Raw) + "`nSHA-256 of ``$name.zip``:`n`n    $zip`n" | Set-Content notes.md
+          Get-ChildItem pkg -Recurse -File | ForEach-Object { "$($_.Length) $([IO.Path]::GetRelativePath("$pwd/pkg", $_.FullName))" }
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME "VICE-Menu-$env:GITHUB_REF_NAME.zip" --verify-tag --title "VICE Menu $env:GITHUB_REF_NAME" --notes-file notes.md

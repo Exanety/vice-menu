@@ -30,25 +30,27 @@ below. It isn't made or supported by the Kerosene team, so please don't send the
 
 Rows marked **EXP** use parts of the game that haven't been fully checked, so they may do nothing.
 
-## Build it
-
-There is no ready-made download: you build it from this source.
-
-1. Install [Visual Studio](https://visualstudio.microsoft.com) 2022 or newer (Community is free) with
-   **Desktop development with C++**.
-2. Run `build.bat`. It makes `build\Kerosene.asi`.
-
 ## Install it
 
 VICE Menu needs the same script hook as Kerosene, so start from a working Kerosene install.
 
 1. Install [Kerosene](https://github.com/ACDevkit/Kerosene) for your port and check that its menu opens.
-2. Close the game. In the port's `mods` folder, replace `Kerosene.asi` with the one you built.
-3. Copy everything in this repo's `data` folder into `mods\Kerosene`, replacing files. Your settings and outfits stay.
+2. Download the zip from [Releases](https://github.com/Exanety/vice-menu/releases/latest).
+3. Close the game. Copy everything inside the zip's `mods` folder into the port's `mods` folder, replacing files. Your
+   settings and outfits stay.
 4. Start the game.
 
 The file keeps the name `Kerosene.asi` because VICE Menu replaces Kerosene: only one of them can run. Don't run
 Kerosene's `update.bat` afterwards, since it can put the original menu back. To go back yourself, reinstall Kerosene.
+
+## Build it yourself
+
+GitHub builds each release from this source, and you can do the same:
+
+1. Install [Visual Studio](https://visualstudio.microsoft.com) 2022 or newer (Community is free) with
+   **Desktop development with C++**.
+2. Run `build.bat`. It makes `build\Kerosene.asi`.
+3. Put it in the port's `mods` folder, and copy everything in `data` into `mods\Kerosene`.
 
 ## Open it
 
