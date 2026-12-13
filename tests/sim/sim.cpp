@@ -1,0 +1,2197 @@
+// Kerosene simulator: runs the real plugin source against a fake GTA VI + ViceHook on Linux.
+// Fibers are ucontext coroutines scheduled once per frame like ViceHook's tick; keys arrive through
+// the registered keyboard handler; every native call is checked against the NativeDB cell count.
+#include <filesystem>
+#include <ucontext.h>
+#include <cstdlib>
+#include <cstdarg>
+#include <cmath>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+#include <functional>
+#include <algorithm>
+#include <array>
+#include "windows.h"
+#include "main.h"
+#include "native_db.inc"
+
+double g_simTime = 100.0;
+static std::string g_root = getenv("KEROSENE_SIM_ROOT") ? getenv("KEROSENE_SIM_ROOT") : "run/";
+std::string simPath(const wchar_t* w) {
+    std::string s;
+    for (; *w; ++w) s += (*w == L'\\') ? '/' : char(*w);
+    return s;
+}
+// The game's program (module 0) is larp.exe when KEROSENE_SIM_LAYER is set (larp hotkeys, issue #5), MiniXS.exe when
+// it is minixs or minixs-migrate (a fork of larp, beside the game's files), Nerr's runtime\bin\larp.exe when it is nerr
+// or nerr-migrate (in the run folder, so "Nerr Launcher.exe" two folders up can be found); Kerosene's own module (the
+// handle DllMain gets) is the plugin in the mods folder.
+DWORD GetModuleFileNameW(HMODULE m, wchar_t* b, DWORD) {
+    const char* layerEnv = getenv("KEROSENE_SIM_LAYER");
+    std::string p = !m && layerEnv ? (strncmp(layerEnv, "minixs", 6) == 0 ? std::string("C:\\Games\\GTA6\\MiniXS.exe")
+                                      : strncmp(layerEnv, "nerr", 4) == 0 ? g_root + "nerr\\runtime\\bin\\larp.exe"
+                                                                          : std::string("C:\\larp\\bin\\larp.exe"))
+                                   : g_root + "mods/Kerosene.asi";
+    for (size_t i = 0; i <= p.size(); ++i) b[i] = wchar_t(i < p.size() ? p[i] : 0);
+    return DWORD(p.size());
+}
+
+// ------------------------------------------------------------------ checks
+static int g_pass = 0, g_fail = 0;
+#define CHECK(cond, ...) do { if (cond) { ++g_pass; printf("  PASS  "); } else { ++g_fail; printf("  FAIL  "); } printf(__VA_ARGS__); printf("\n"); } while (0)
+
+// ------------------------------------------------------------------ murmur (same as plugin)
+static uint64_t rotl64(uint64_t x, int r) { return (x << r) | (x >> (64 - r)); }
+static uint64_t fmix64(uint64_t k) { k ^= k >> 33; k *= 0xff51afd7ed558ccdULL; k ^= k >> 33; k *= 0xc4ceb9fe1a85ec53ULL; k ^= k >> 33; return k; }
+static uint64_t mkey(std::string s) {
+    for (char& c : s) if (c >= 'A' && c <= 'Z') c += 32;
+    const uint8_t* d = (const uint8_t*)s.data(); size_t len = s.size(), nb = len / 16; uint64_t h1 = 0, h2 = 0;
+    const uint64_t c1 = 0x87c37b91114253d5ULL, c2 = 0x4cf5ad432745937fULL;
+    for (size_t i = 0; i < nb; ++i) { uint64_t k1, k2; memcpy(&k1, d + i * 16, 8); memcpy(&k2, d + i * 16 + 8, 8);
+        k1 *= c1; k1 = rotl64(k1, 31); k1 *= c2; h1 ^= k1; h1 = rotl64(h1, 27); h1 += h2; h1 = h1 * 5 + 0x52dce729;
+        k2 *= c2; k2 = rotl64(k2, 33); k2 *= c1; h2 ^= k2; h2 = rotl64(h2, 31); h2 += h1; h2 = h2 * 5 + 0x38495ab5; }
+    const uint8_t* t = d + nb * 16; uint64_t k1 = 0, k2 = 0;
+    for (int i = int(len & 15) - 1; i >= 8; --i) k2 ^= uint64_t(t[i]) << ((i - 8) * 8);
+    if ((len & 15) > 8) { k2 *= c2; k2 = rotl64(k2, 33); k2 *= c1; h2 ^= k2; }
+    for (int i = std::min(int(len & 15), 8) - 1; i >= 0; --i) k1 ^= uint64_t(t[i]) << (i * 8);
+    if ((len & 15) > 0) { k1 *= c1; k1 = rotl64(k1, 31); k1 *= c2; h1 ^= k1; }
+    h1 ^= len; h2 ^= len; h1 += h2; h2 += h1; h1 = fmix64(h1); h2 = fmix64(h2); h1 += h2; return h1;
+}
+static uint32_t joaat(const char* s) { uint32_t h = 0; for (; *s; ++s) { char c = *s; if (c >= 'A' && c <= 'Z') c += 32; h += uint8_t(c); h += h << 10; h ^= h >> 6; } h += h << 3; h ^= h >> 11; h += h << 15; return h; }
+
+// ------------------------------------------------------------------ fake world
+struct Ent { int kind = 0; uint64_t model = 0; float x = 0, y = 0, z = 0, h = 0; bool frozen = false, visible = true, deleted = false, mission = false, collision = true; uint32_t pop = 0; };
+static std::map<uint64_t, Ent> W;
+static uint64_t g_nextId = 0x3000;
+static const uint64_t PLAYER = 0x1000, PLAYER_KEY = 0x6B13B6B43F959856ull;
+static std::set<uint64_t> g_vehKeys, g_pedOk, g_boats;
+static uint64_t newEnt(int kind, uint64_t model, float x, float y, float z, float h) { uint64_t id = g_nextId++; Ent e; e.kind = kind; e.model = model; e.x = x; e.y = y; e.z = z; e.h = h; W[id] = e; return id; }
+static bool alive(uint64_t a) { auto it = W.find(a); return it != W.end() && !it->second.deleted; }
+static uint64_t g_playerVeh = 0;
+static uint64_t g_playerPed = 0x1000;  // CHANGE_PLAYER_PED moves this
+Ent& playerPos() { return alive(g_playerVeh) ? W[g_playerVeh] : W[0x1000]; }  // a seated player moves with the car
+// ped AI, just enough for the bodyguards (issue #10): who fights whom, who hurt whom, who is shooting, sides
+static std::set<std::pair<uint64_t, uint64_t>> g_combat;  // (ped, target): IS_PED_IN_COMBAT; a new task replaces it
+static std::map<uint64_t, std::set<uint64_t>> g_hurtBy;    // victim -> attackers since CLEAR_ENTITY_LAST_DAMAGE_ENTITY
+static std::set<uint64_t> g_shooting;
+static std::map<uint64_t, uint32_t> g_rel;                 // relationship group; the player's is PLAYER, others CIVMALE
+static std::map<uint64_t, uint32_t> g_relHome, g_shield;    // the group it goes back to; the group that can't hurt it
+static uint64_t g_copModel = 0;                            // peds of this model are made in the COP group (a SWAT stand-in)
+static std::map<uint64_t, int> g_law;                      // law flags (police / SWAT models start with some)
+static std::map<uint64_t, uint64_t> g_lawTarget;           // a police model's law response: who it chases (not "combat")
+static std::set<std::pair<uint64_t, uint64_t>> g_facing;   // (ped, other): IS_PED_FACING_PED
+static std::map<uint64_t, uint64_t> g_target;              // GET_CURRENT_TARGET_FOR_PED: set by its combat task
+static uint32_t relOf(uint64_t p);
+// The game's answer to a hit: the victim (and its whole relationship group nearby) fights the attacker, unless the
+// victim can't be hurt by the attacker's group. A police model with its law flags goes after you on any hit.
+static void hit(uint64_t victim, uint64_t attacker) {
+    if (g_shield.count(victim) && g_shield[victim] == relOf(attacker)) return;
+    g_hurtBy[victim].insert(attacker);
+    const uint32_t grp = relOf(victim);
+    for (auto& [id, e] : W) if (e.kind == 0 && !e.deleted && id != attacker && relOf(id) == grp && std::hypot(e.x - W[victim].x, e.y - W[victim].y) < 30.f) { for (auto it = g_combat.begin(); it != g_combat.end();) it = it->first == id ? g_combat.erase(it) : std::next(it); g_combat.insert({id, attacker}); }
+}
+static uint32_t relOf(uint64_t p) { return g_rel.count(p) ? g_rel[p] : joaat(p == g_playerPed ? "PLAYER" : "CIVMALE"); }
+static void dropCombat(uint64_t p) { g_target.erase(p); g_shooting.erase(p);  // a new task or a clear: it stops firing
+    for (auto it = g_combat.begin(); it != g_combat.end();) it = it->first == p ? g_combat.erase(it) : std::next(it); }
+
+// camera
+static float g_camYaw = 30.f, g_camPitch = -8.f;  // gameplay cam, degrees
+static std::map<int, uint32_t> g_cams; static int g_nextCam = 3, g_activeCam = -1; static bool g_renderScript = false;
+static float g_camPos[3] = {0, 0, 0};
+static int g_groundCalls = 0;
+static std::map<uint64_t, uint32_t> g_applied;  // vehicle -> the preset applied to it
+// Trackers (0.9.2): a part from the factory preset. The tracked models below come out with integrated_tracker; a
+// preset with a tracker in its parts fits one, a tracker-free preset takes it off. The remove-part native takes it
+// off when g_removeWorks (the game may ignore it from a plugin: then Kerosene must fall back to a clean preset).
+static std::map<uint64_t, uint32_t> g_tracker;  // vehicle -> the tracker item fitted
+static bool g_removeWorks = true;
+static int g_removeCalls = 0;
+static const uint32_t kIntegratedTracker = 0x3A402C7Eu;
+namespace game { bool setPlayerModel(uint64_t key); bool restoreOriginal(); Ped me(); }
+namespace animals { bool controlling(); void becameAnimal(const Ped& me); }
+namespace models {  // as in core.h (models.cpp)
+struct Model { std::string name; std::string category; uint64_t key = 0; int8_t state = 0; std::string setup; };
+enum Kind { VEHICLES, PEDS };
+void load();
+std::vector<Model>& list(Kind k);
+}  // namespace models
+namespace wardrobe { void testWear(uint32_t id); void testRemove(uint32_t id); void testPedWear(const Ped& p, uint32_t id); void testPedTakeOff(const Ped& p, uint32_t id);
+                     void testPedStrip(const Ped& p); void testPedRestore(const Ped& p); void testPedKeep(const Ped& p, bool on); bool testPedSaveOutfit(const Ped& p, int slot);
+                     void testPedWearOutfit(const Ped& p, int slot); void testDressLikeMe(const Ped& p); int testPedState(const Ped& p, int what);
+                     void testPedLook(const Ped& p, int index); int testPedLastLook(const Ped& p);
+                     std::string testPedOutfitValue(const Ped& p, int slot); void testSelfWearOutfit(int slot); std::string testStoryOutfit(); void testApplyStoryList(const std::string& list); }
+namespace looks {  // looks.cpp, simulator build only (Character Looks, pull request #26)
+extern bool simOn; extern std::map<uint64_t, int> simLooks; extern double simLoadSeconds; extern int simRefuseAsks, simRefusals;
+extern int simDresses, simAsks, simDressCalls;
+extern std::function<void(const Ped&, int)> simDress;
+}
+namespace npc { void select(const Ped& p); }
+namespace ui { extern const int kChristmasAccent; int themeCount(); }  // ui.cpp (the holiday theme)
+namespace simcat {  // the wardrobe catalog, to pick real pieces by category
+struct CatCategory { const char* name; int group; };
+struct CatItem { uint32_t id; uint16_t cat; uint16_t name, variant; uint8_t gender; };
+#include "wardrobe_catalog.inc"
+static uint32_t pick(const char* cat, int nth = 0) {
+    for (const CatItem& c : kItems) if (std::string(kCats[c.cat].name) == cat && c.gender != 2 && nth-- == 0) return c.id;
+    return 0;
+}
+}
+namespace vtrackers { bool presetHasTracker(uint32_t preset); void watch(const Vehicle& v, bool fixedVersion, const std::string& label, bool loud); }
+namespace vpresets { bool bodyless(uint32_t preset); }
+namespace metaped {  // as in kerosene.h (metaped.cpp)
+struct StripResult {
+    bool ok = false, base = false, baseKept = true, bodyAssumed = false;
+    std::vector<uint32_t> seen, requested, removed, returned, leftOn;
+    std::string why;
+};
+StripResult plan(const std::vector<uint32_t>& categories, bool bodyKnown = false);
+extern bool simOn; extern std::vector<uint32_t> simLook; extern int simRemoves;  // metaped.cpp, simulator build only
+extern std::vector<uint64_t> simDefs; extern std::function<void(const std::vector<uint32_t>&)> simDress;
+bool removeItem(const Ped& p, uint32_t item, std::string* why);
+extern int simLoadRequests; extern std::map<uint32_t, int> simRequests; extern std::set<uint32_t> simNoKey; extern int simGender; extern std::set<uint32_t> simKeyless;  // one piece onto any ped (0.10.0)
+std::string name(uint32_t category);
+std::string list(const std::vector<uint32_t>& categories);
+}
+
+// Wardrobe (0.9.2): a story character's inventory (root > character > wardrobe > pieces) and the equip native that
+// flips a piece's worn flag; the game's dressing is modelled in the test (metaped::simDress).
+struct InvRec { uint64_t id; uint32_t item, slot; uint64_t parent; bool worn; std::vector<uint64_t> kids; };
+static std::map<uint64_t, InvRec> g_inv;  // empty: no wardrobe (the natives say no)
+static std::map<uint32_t, uint32_t> g_pieceCat;  // item -> MetaPed category the dress call puts on
+static void invAdd(uint64_t id, uint64_t parent, uint32_t item, bool worn) {
+    g_inv[id] = {id, item, 0x1000u + uint32_t(id), parent, worn, {}};
+    if (parent) g_inv[parent].kids.push_back(id);
+}
+static void invWrite(const InvRec& r, uint64_t out) {
+    uint8_t* b = (uint8_t*)out;
+    memset(b, 0, 0x40);
+    uint64_t g[2] = {r.id, 0x5151}, pg[2] = {r.parent, r.parent ? 0x5151u : 0u};
+    memcpy(b, g, 16); memcpy(b + 0x10, &r.item, 4); memcpy(b + 0x14, pg, 16); memcpy(b + 0x24, &r.slot, 4);
+    b[0x28] = r.worn; uint32_t k = uint32_t(r.kids.size()); memcpy(b + 0x38, &k, 4);
+}
+
+// ------------------------------------------------------------------ terrain and collision streaming (KEROSENE_SIM_TP)
+// A pessimistic model of the game's collision streaming, for the teleport landing (0.9.2): collision streams in only
+// around the player, for map tiles whose height range (ground -5 .. +30 m) is within 150 m of the player's height,
+// after 0.3 s there, and goes when the player is 900 m away. From 800 m up nothing loads (what put people under the
+// hills). REQUEST_COLLISION_AT_COORD streams nothing here (unknown in game), unless g_reqStreams.
+static bool g_tpWorld = false, g_reqStreams = false, g_collReports = true, g_flakyNext = false;
+static double g_flakyUntil = 0;  // the mover isn't held up by the ground until then (collision "loaded" but not solid yet)
+static std::vector<std::array<float, 3>> g_reqs;
+static bool tpVoid(float x, float);
+static bool tpOcean(float x, float y) { return !tpVoid(x, y) && (x > 2800.f || x < -9000.f || y < -7000.f); }
+static bool tpVoid(float x, float) { return std::fabs(x - 20000.f) < 600.f; }
+static bool tpRiver(float x, float y) { return std::hypot(x - 257.2f, y - 4140.5f) < 80.f; }
+static float tpT(float x, float y) {
+    if (tpOcean(x, y)) return -25.f;
+    if (tpRiver(x, y)) return 1.f;
+    if (x > -6500.f && x < -2000.f && y > 2000.f && y < 7500.f) return 12.f + 100.f * (1.f + std::sin(x / 700.f) * std::cos(y / 900.f));
+    return 12.f;
+}
+static bool tpWaterAt(float x, float y, float* h) {
+    if (tpOcean(x, y)) { *h = 0.f; return true; }
+    if (tpRiver(x, y)) { *h = 4.f; return true; }
+    return false;
+}
+struct Tile { float zmin = 0, zmax = 0; double loadedFor = 0; bool loaded = false; };
+static std::map<std::pair<int, int>, Tile> g_tiles;
+static std::pair<int, int> tileKey(float x, float y) { return {int(std::floor(x / 200.f)), int(std::floor(y / 200.f))}; }
+static Tile& tileOf(std::pair<int, int> k) {
+    auto it = g_tiles.find(k);
+    if (it != g_tiles.end()) return it->second;
+    Tile t; float lo = 1e9f, hi = -1e9f;
+    for (int i = 0; i <= 4; ++i) for (int j = 0; j <= 4; ++j) { float z = tpT(k.first * 200.f + i * 50.f, k.second * 200.f + j * 50.f); lo = std::min(lo, z); hi = std::max(hi, z); }
+    t.zmin = lo - 5.f; t.zmax = hi + 30.f;
+    return g_tiles[k] = t;
+}
+static bool tpLoaded(float x, float y) { return !tpVoid(x, y) && tileOf(tileKey(x, y)).loaded; }
+static void tpStream(float x, float y, float z, double dt) {
+    auto k = tileKey(x, y);
+    for (int i = -1; i <= 1; ++i) for (int j = -1; j <= 1; ++j) {
+        Tile& t = tileOf({k.first + i, k.second + j});
+        if (z >= t.zmin - 150.f && z <= t.zmax + 150.f) { t.loadedFor += dt; if (t.loadedFor >= 0.3) t.loaded = true; }
+    }
+}
+
+static bool g_wasFrozen = false;
+static void tpWorldTick() {
+    const double dt = 1.0 / 60.0;
+    Ent& m = playerPos();
+    tpStream(m.x, m.y, m.z, dt);
+    if (g_reqStreams) for (auto& r : g_reqs) tpStream(r[0], r[1], r[2], dt);
+    g_reqs.clear();
+    for (auto& [k, t] : g_tiles) if (std::hypot(k.first * 200.f + 100.f - m.x, k.second * 200.f + 100.f - m.y) > 900.f) { t.loaded = false; t.loadedFor = 0; }
+    if (g_wasFrozen && !m.frozen && g_flakyNext) { g_flakyNext = false; g_flakyUntil = g_simTime + 0.5; }
+    g_wasFrozen = m.frozen;
+    if (m.frozen) return;
+    const float lift = 1.0f;  // a ped's root, a car's origin, above the surface
+    const float T = tpT(m.x, m.y);
+    float w;
+    if (tpWaterAt(m.x, m.y, &w) && m.z <= w + 0.6f && m.z > T) { m.z = w + 0.5f; return; }  // floats / swims
+    const bool solid = tpLoaded(m.x, m.y) && g_simTime >= g_flakyUntil;
+    if (solid && m.z >= T - 0.3f) m.z = std::max(T + lift, m.z - 0.4f);  // falls onto the ground, stands on it
+    else if (m.z > -400.f) m.z -= 0.4f;                                    // no ground under it (or it's under the ground): falls
+}
+static bool tpNative(const std::string& n, const std::vector<uint64_t>& c, uint64_t* ret) {
+    auto F = [&](size_t i, int hi) { float f; uint32_t u = uint32_t(c.size() > i ? (hi ? c[i] >> 32 : c[i]) : 0); memcpy(&f, &u, 4); return f; };
+    auto put = [](uint64_t ptr, float v) { memcpy((void*)ptr, &v, 4); };
+    if (n == "GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD") {
+        const float x = F(0, 0), y = F(0, 1);
+        if (tpLoaded(x, y)) { put(c[2], tpT(x, y)); ret[0] = 1; }
+        return true;
+    }
+    if (n == "GET_WATER_HEIGHT_NO_WAVES" || n == "GET_WATER_HEIGHT") {
+        float h; if (tpWaterAt(F(0, 0), F(0, 1), &h)) { put(c[2], h); ret[0] = 1; }
+        return true;
+    }
+    if (n == "REQUEST_COLLISION_AT_COORD") { g_reqs.push_back({F(0, 0), F(0, 1), F(1, 0)}); return true; }
+    if (n == "HAS_COLLISION_LOADED_AROUND_ENTITY") {
+        auto it = W.find(c[0]); if (it == W.end()) return true;
+        const Ent& e = (c[0] == PLAYER && alive(g_playerVeh)) ? W[g_playerVeh] : it->second;
+        ret[0] = g_collReports && tpLoaded(e.x, e.y);
+        return true;
+    }
+    return false;
+}
+
+// logs
+struct Call { std::string name; std::vector<uint64_t> cells; double t; };
+static std::vector<Call> g_calls;
+static std::map<std::string, std::pair<int, int>> g_argMismatch;  // name -> (pushed, expected)
+static std::map<uint64_t, const NDB*> g_ndb;
+static std::vector<std::string> g_notes, g_logs;
+static float g_timeScale = 1.f; static int g_timeScaleCalls = 0;
+// Weather (0.9.2): the game's previous / next weather and its freeze flag, as SET_WEATHER_TYPE's handler sets them.
+static uint32_t g_wPrev = 0x12345678, g_wNext = 0x12345678; static bool g_wFrozen = false; static float g_wRain = -0.01f;
+static uint32_t g_tcMod = 0; static int g_tcIdx = -1;  // the script timecycle modifier
+
+static int countCalls(const std::string& n, double since = 0) { int c = 0; for (auto& k : g_calls) if (k.name == n && k.t >= since) ++c; return c; }
+static const Call* lastCall(const std::string& n) { for (auto it = g_calls.rbegin(); it != g_calls.rend(); ++it) if (it->name == n) return &*it; return nullptr; }
+
+// ------------------------------------------------------------------ fibers
+struct Script { void (*main)(); ucontext_t ctx; std::vector<char> stack; double wakeAt = 0; bool started = false, done = false; };
+static std::vector<Script*> g_scripts; static ucontext_t g_mainCtx; static Script* g_cur = nullptr;
+static void trampoline() { g_cur->main(); g_cur->done = true; }  // a script that returns ends (as in ViceHook)
+static std::vector<KeyboardHandler> g_handlers;
+
+// ------------------------------------------------------------------ draw recording
+static FILE* g_drawOut = nullptr; static int g_drawCount = 0; static std::vector<std::string> g_texPaths;
+
+extern "C" {
+void scriptRegister(HMODULE, void (*main)()) { auto* s = new Script; s->main = main; s->stack.resize(1 << 20); g_scripts.push_back(s); }
+void scriptUnregister(HMODULE) {}
+void scriptWait(DWORD ms) { Script* s = g_cur; s->wakeAt = g_simTime + ms / 1000.0; swapcontext(&s->ctx, &g_mainCtx); }
+static uint64_t g_nid; static std::vector<uint64_t> g_cells; static uint64_t g_ret[16];
+void nativeInit(uint64_t id) { g_nid = id; g_cells.clear(); }
+void nativePush64(uint64_t c) { g_cells.push_back(c); }
+BOOL nativeExists(uint64_t id) { return g_ndb.count(id) ? TRUE : FALSE; }
+void keyboardHandlerRegister(KeyboardHandler h) { g_handlers.push_back(h); }
+void keyboardHandlerUnregister(KeyboardHandler) {}
+static uint32_t g_block = 0;
+void blockGameInput(uint32_t w) { g_block |= w; }
+void drawRect(float x, float y, float w, float h, uint32_t c) { ++g_drawCount; if (g_drawOut) fprintf(g_drawOut, "R %f %f %f %f %08x\n", x, y, w, h, c); }
+void drawText(const char* s, float x, float y, float sz, uint32_t c, int a) { ++g_drawCount; if (g_drawOut) fprintf(g_drawOut, "T %f %f %f %08x %d %s\n", x, y, sz, c, a, s); }
+int createTexture(const char* p) { std::string s(p); for (char& ch : s) if (ch == 0x5C) ch = 0x2F; FILE* f = fopen(s.c_str(), "rb"); if (!f) return -1; fclose(f); g_texPaths.push_back(s); return int(g_texPaths.size() - 1); }
+void drawImage(int t, float x, float y, float w, float h, float o) { ++g_drawCount; if (g_drawOut) fprintf(g_drawOut, "I %s %f %f %f %f %f\n", g_texPaths[size_t(t)].c_str(), x, y, w, h, o); }
+static std::vector<double> g_noteT, g_logT;
+void showNotification(const char* s) { g_notes.push_back(s); g_noteT.push_back(g_simTime); printf("    [notify] %s\n", s); }
+BOOL spawnObject(uint64_t, Vector3, Object*) { return FALSE; }
+static bool g_sinkNext = false;  // the next vehicle falls through the ground (a test of the spawner's check)
+BOOL spawnVehicle(uint64_t key, Vector3 p, float h, Vehicle* out) {
+    scriptWait(0); scriptWait(0);
+    if (!g_vehKeys.count(key)) return FALSE;
+    out->a = newEnt(1, key, p.x, p.y, g_sinkNext ? -50.f : p.z, h); out->b = 0xBEEF;
+    g_sinkNext = false;
+    if (key == mkey("emerus") || key == mkey("banshee") || key == mkey("cavalcade3")) g_tracker[out->a] = kIntegratedTracker;
+    g_calls.push_back({"<spawnVehicle>", {key}, g_simTime});
+    return TRUE;
+}
+BOOL spawnPed(uint64_t key, Vector3 p, float h, Ped* out) {
+    scriptWait(0);
+    if (!g_pedOk.count(key)) return FALSE;
+    out->a = newEnt(0, key, p.x, p.y, p.z, h); out->b = 0xBEEF;
+    if (key == g_copModel) { g_rel[out->a] = joaat("COP"); g_relHome[out->a] = joaat("COP"); }  // a police model comes from COP
+    g_calls.push_back({"<spawnPed>", {key}, g_simTime});
+    return TRUE;
+}
+uint32_t getGameVersion() { return 1794606036u; }
+uint32_t getHookVersion() { return 0x000300; }
+void logLine(const char* s) { g_logs.push_back(s); g_logT.push_back(g_simTime); if (getenv("KEROSENE_SIM_LOG") && strstr(s, getenv("KEROSENE_SIM_LOG"))) printf("    [log] %s\n", s); }
+void* getGameBase() { return nullptr; }
+
+// ------------------------------------------------------------------ native dispatcher
+static float fcell(uint64_t c, int hi = 0) { float f; uint32_t u = uint32_t(hi ? c >> 32 : c); memcpy(&f, &u, 4); return f; }
+static uint64_t pack2(float a, float b) { uint32_t ua, ub; memcpy(&ua, &a, 4); memcpy(&ub, &b, 4); return uint64_t(ua) | (uint64_t(ub) << 32); }
+static void retVec(float x, float y, float z) { g_ret[0] = pack2(x, y); g_ret[1] = pack2(z, 0); }
+static void retEnt(uint64_t a) { g_ret[0] = a; g_ret[1] = a ? 0xBEEF : 0; }
+static void writeFloat(uint64_t ptr, float v) { memcpy((void*)ptr, &v, 4); }
+
+static bool g_simInAir = false;  // IS_ENTITY_IN_AIR for the player (No Ragdoll checks)
+// Run Speed: a small model of on-foot movement. On the ground the animation sets the velocity every frame (gait speed
+// along g_simDir) and a type-1 push adds g_simPerUnit m/s per unit for that frame only; in the air nothing resets it,
+// so pushes add up. g_simPhysAir is the physics; g_simInAir is what the game reports (it can lag a frame).
+static int g_simGait = 0;                  // 0 still, 1 walk, 2 run, 3 sprint
+static float g_simGaitSpeed = 0.f;         // what the animation gives (m/s); a wall: less than the gait's normal speed
+static float g_simDirX = 0.f, g_simDirY = 1.f;  // world direction the animation moves the player
+static float g_simPerUnit = 0.8f;
+static bool g_simPhysAir = false;
+static bool g_simWall = false;             // running into a wall: you move at the gait speed, a push does nothing
+static float g_simVx = 0, g_simVy = 0, g_simVz = 0, g_simPushX = 0, g_simPushY = 0;
+static bool g_simCarry = false;  // the animals: the player's ped moves with its velocity (in the air: a pounce)
+static double g_simLandAt = 0;   // and a leap (3 m/s up or more) keeps it in the air until it lands
+static void simMove() {
+    if (!g_simPhysAir) { g_simVx = g_simDirX * g_simGaitSpeed; g_simVy = g_simDirY * g_simGaitSpeed; }
+    if (!g_simWall) { g_simVx += g_simPushX * g_simPerUnit; g_simVy += g_simPushY * g_simPerUnit; }
+    g_simPushX = g_simPushY = 0;
+}
+
+uint64_t* nativeCall() {
+    memset(g_ret, 0, sizeof(g_ret));
+    auto it = g_ndb.find(g_nid);
+    std::string n = it == g_ndb.end() ? "<unknown>" : it->second->name;
+    if (it != g_ndb.end() && int(g_cells.size()) != it->second->args && !g_argMismatch.count(n)) g_argMismatch[n] = {int(g_cells.size()), it->second->args};
+    g_calls.push_back({n, g_cells, g_simTime});
+    auto& c = g_cells;
+    auto E = [&](size_t i) { return c.size() > i ? c[i] : 0; };
+    auto ent = [&](size_t i) -> Ent* { auto f = W.find(E(i)); return f == W.end() ? nullptr : &f->second; };
+    if (g_tpWorld && tpNative(n, c, g_ret)) return g_ret;
+    if (n == "PLAYER_PED_ID") retEnt(g_playerPed);
+    else if (n == "_0x0AB768C90340657C") { if (alive(E(1)) && W[E(1)].kind == 0) { g_playerPed = E(1); g_ret[0] = 1; } }
+    else if (n == "GET_PLAYER_INDEX") g_ret[0] = 0;
+    else if (n == "GET_VEHICLE_PED_IS_USING") retEnt(E(0) == PLAYER && alive(g_playerVeh) ? g_playerVeh : 0);
+    else if (n == "DOES_ENTITY_EXIST") g_ret[0] = alive(E(0));
+    else if (n == "IS_ENTITY_A_PED") g_ret[0] = alive(E(0)) && W[E(0)].kind == 0;
+    else if (n == "IS_ENTITY_A_VEHICLE") g_ret[0] = alive(E(0)) && W[E(0)].kind == 1;
+    else if (n == "IS_PED_A_PLAYER") g_ret[0] = E(0) == PLAYER;
+    else if (n == "GET_ENTITY_COORDS") { Ent* e = ent(0); if (E(0) == PLAYER && alive(g_playerVeh)) e = &W[g_playerVeh]; if (e) retVec(e->x, e->y, e->z); }
+    else if (n == "GET_ENTITY_HEADING") { Ent* e = ent(0); if (e) { float h = e->h; memcpy(&g_ret[0], &h, 4); } }
+    else if (n == "GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS") { Ent* e = ent(0); if (e) { float ox = fcell(c[2]), oy = fcell(c[2], 1), oz = fcell(c[3]);
+        float s = std::sin(e->h), co = std::cos(e->h); retVec(e->x + ox * co - oy * s, e->y + ox * s + oy * co, e->z + oz); } }
+    else if (n == "SET_ENTITY_COORDS") { Ent* e = ent(0); if (e) { e->x = fcell(c[2]); e->y = fcell(c[2], 1); e->z = fcell(c[3]); } }
+    else if (n == "SET_ENTITY_HEADING") { Ent* e = ent(0); if (e) e->h = fcell(c[2]); }
+    else if (n == "GET_ENTITY_MODEL") { Ent* e = ent(0); g_ret[0] = e ? e->model : 0; }
+    else if (n == "IS_MODEL_A_VEHICLE") g_ret[0] = g_vehKeys.count(E(0));
+    else if (n == "IS_MODEL_A_PED") g_ret[0] = g_pedOk.count(E(0));
+    else if (n == "IS_THIS_MODEL_A_BOAT") g_ret[0] = g_boats.count(E(0));
+    else if (n == "IS_MODEL_VALID") g_ret[0] = g_vehKeys.count(E(0)) || g_pedOk.count(E(0));
+    else if (n == "HAS_MODEL_LOADED") g_ret[0] = countCalls("REQUEST_MODEL") > 0;
+    else if (n == "SET_PLAYER_MODEL") { if (g_pedOk.count(E(1))) W[PLAYER].model = E(1); }
+    else if (n == "SET_PED_INTO_VEHICLE") { if (E(0) == PLAYER) g_playerVeh = E(2); }
+    else if (n == "IS_PED_IN_COMBAT") g_ret[0] = g_combat.count({E(0), E(2)});
+    else if (n == "TASK_COMBAT_PED") { dropCombat(E(0)); g_combat.insert({E(0), E(2)}); g_target[E(0)] = E(2); }
+    else if (n == "TASK_FOLLOW_TO_OFFSET_OF_ENTITY" || n == "CLEAR_PED_TASKS" || n == "TASK_STAND_STILL") dropCombat(E(0));
+    else if (n == "HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED") g_ret[0] = g_hurtBy.count(E(0)) && !g_hurtBy[E(0)].empty();
+    else if (n == "HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY") g_ret[0] = g_hurtBy.count(E(0)) && g_hurtBy[E(0)].count(E(2));
+    else if (n == "CLEAR_ENTITY_LAST_DAMAGE_ENTITY") g_hurtBy.erase(E(0));
+    else if (n == "IS_PED_SHOOTING") g_ret[0] = g_shooting.count(E(0));
+    else if (n == "GET_PED_RELATIONSHIP_GROUP_HASH") g_ret[0] = g_rel.count(E(0)) ? g_rel[E(0)] : joaat(E(0) == g_playerPed ? "PLAYER" : "CIVMALE");
+    else if (n == "SET_PED_RELATIONSHIP_GROUP_HASH") g_rel[E(0)] = uint32_t(E(2));
+    else if (n == "SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH") g_relHome[E(0)] = uint32_t(E(2));
+    else if (n == "GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH") g_ret[0] = g_relHome.count(E(0)) ? g_relHome[E(0)] : 0;
+    else if (n == "SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP") { if (!E(2)) g_shield[E(0)] = uint32_t(E(3)); else g_shield.erase(E(0)); }
+    else if (n == "_SET_PED_LAW_BEHAVIOUR") g_law[E(0)] = int(E(2));
+    else if (n == "GET_CURRENT_TARGET_FOR_PED") retEnt(g_lawTarget.count(E(0)) ? g_lawTarget[E(0)] : g_target.count(E(0)) ? g_target[E(0)] : 0);
+    else if (n == "_REMOVE_TARGET") { if (g_lawTarget.count(E(0)) && g_lawTarget[E(0)] == E(2)) g_lawTarget.erase(E(0)); }
+    else if (n == "IS_PED_FACING_PED") g_ret[0] = g_facing.count({E(0), E(2)});
+    else if (n == "IS_ENTITY_IN_AIR") g_ret[0] = E(0) == g_playerPed && g_simInAir;
+    else if (n == "_0x33E80177B03DA5B6") {  // put a loaded piece on: ped (2 cells), key bytes 0-7, key bytes 8-11, flag
+        const uint32_t item = uint32_t(E(2));
+        const bool ok = alive(E(0)) && metaped::simOn && W[E(0)].kind == 0;
+        if (ok && g_pieceCat.count(item)) { metaped::simLook.push_back(g_pieceCat[item]); metaped::simDefs.resize(metaped::simLook.size() - 1); metaped::simDefs.push_back(item); }
+        g_ret[0] = ok; }
+    else if (n == "_0xD91AA37E72B91618") {  // take an item off: ped (2 cells), item
+        const uint32_t item = uint32_t(E(2));
+        for (size_t i = metaped::simDefs.size(); i-- > 0;)
+            if (metaped::simDefs[i] == item) { metaped::simDefs.erase(metaped::simDefs.begin() + i); if (i < metaped::simLook.size()) metaped::simLook.erase(metaped::simLook.begin() + i); } }
+    else if (n == "IS_PED_SPRINTING") g_ret[0] = E(0) == g_playerPed && g_simGait == 3;
+    else if (n == "IS_PED_RUNNING") g_ret[0] = E(0) == g_playerPed && g_simGait == 2;
+    else if (n == "IS_PED_WALKING") g_ret[0] = E(0) == g_playerPed && g_simGait == 1;
+    else if (n == "GET_ENTITY_SPEED_VECTOR") { if (E(0) == g_playerPed) retVec(g_simVx, g_simVy, g_simVz); }
+    else if (n == "GET_ENTITY_FORWARD_VECTOR") { Ent* e = ent(0); if (e) retVec(-std::sin(e->h), std::cos(e->h), 0.f); }
+    else if (n == "SET_ENTITY_VELOCITY" && E(0) == g_playerPed) { g_simVx = fcell(c[2]); g_simVy = fcell(c[2], 1); g_simVz = fcell(c[3]);
+        if (g_simCarry && g_simVz > 2.f && !g_simPhysAir) { g_simPhysAir = g_simInAir = true; g_simLandAt = g_simTime + 2.0 * g_simVz / 9.8; } }
+    else if (n == "APPLY_FORCE_TO_ENTITY" && E(0) == g_playerPed && c.size() > 4 && c[2] == 1) {  // cells: ped (2), type, force xy, z, ...
+        Ent* e = ent(0); const float lx = fcell(c[3]), ly = fcell(c[3], 1), h = e ? e->h : 0.f;
+        g_simPushX += lx * std::cos(h) - ly * std::sin(h); g_simPushY += lx * std::sin(h) + ly * std::cos(h); }
+    else if (n == "IS_PED_ON_FOOT") g_ret[0] = E(0) == g_playerPed && !alive(g_playerVeh);
+    else if (n == "CLEAR_PED_TASKS_IMMEDIATELY") { dropCombat(E(0)); if (E(0) == PLAYER && alive(g_playerVeh)) { Ent& v = W[g_playerVeh]; W[PLAYER].x = v.x + 2.f; W[PLAYER].y = v.y; W[PLAYER].z = v.z; g_playerVeh = 0; } }
+    else if (n == "GET_ENTITY_SPEED") { float sp = 0.f; memcpy(&g_ret[0], &sp, 4); }
+    else if (n == "SET_ENTITY_AS_MISSION_ENTITY") { Ent* e = ent(0); if (e) e->mission = true; }
+    else if (n == "IS_ENTITY_A_MISSION_ENTITY") g_ret[0] = 1;  // as in game: GTA VI says yes for ambient peds too
+    else if (n == "GET_ENTITY_POPULATION_TYPE") { Ent* e = ent(0); g_ret[0] = e && e->pop ? e->pop : 5; }  // 5: random ambient
+    else if (n == "DELETE_PED" || n == "DELETE_VEHICLE" || n == "DELETE_ENTITY") {
+        uint64_t* ref = (uint64_t*)E(0); if (ref && alive(ref[0]) && ref[0] != PLAYER) { W[ref[0]].deleted = true; ref[0] = ref[1] = 0; } }
+    else if (n == "FREEZE_ENTITY_POSITION") { Ent* e = ent(0); if (e) e->frozen = E(2) != 0; }
+    else if (n == "SET_ENTITY_VISIBLE") { Ent* e = ent(0); if (e) e->visible = E(2) != 0; }
+    else if (n == "SET_ENTITY_COLLISION") { Ent* e = ent(0); if (e) e->collision = E(2) != 0; }
+    else if (n == "GET_PED_NEARBY_PEDS" || n == "GET_PED_NEARBY_VEHICLES") {
+        // As in game: a pointer to the game's managed array goes into the first cell; references from qword 5.
+        static uint64_t arr[2][5 + 2 * 64];
+        int kind = n == "GET_PED_NEARBY_PEDS" ? 0 : 1;
+        uint64_t* a = arr[kind]; memset(a, 0, sizeof(arr[kind])); int k = 0;
+        for (auto& [id, e] : W) if (e.kind == kind && id != g_playerPed && id != g_playerVeh && !e.deleted && k < 64) { a[5 + k * 2] = id; a[6 + k * 2] = 0xBEEF; ++k; }
+        a[0] = 0x7FFB10294750ull; a[2] = uint64_t(k);
+        ((uint64_t*)E(n == "GET_PED_NEARBY_PEDS" ? 2 : 2))[0] = (uint64_t)a; }
+    else if (n == "GET_SCREEN_COORD_FROM_WORLD_COORD") { writeFloat(E(2), 0.52f); writeFloat(E(3), 0.41f); g_ret[0] = 1; }
+    else if (n == "GET_ENTITY_PLAYER_IS_FREE_AIMING_AT") { uint64_t* o = (uint64_t*)E(1); for (auto& [id, e] : W) if (e.kind == 0 && id != PLAYER && !e.deleted) { o[0] = id; o[1] = 0xBEEF; g_ret[0] = 1; break; } }
+    else if (n == "GET_GAMEPLAY_CAM_ROT") retVec(g_camPitch, 0, g_camYaw);
+    else if (n == "GET_GAMEPLAY_CAM_COORD") { Ent& p = W[PLAYER]; float k = 0.0174533f; float fx = -std::sin(g_camYaw * k) * std::cos(g_camPitch * k), fy = std::cos(g_camYaw * k) * std::cos(g_camPitch * k), fz = std::sin(g_camPitch * k);
+        retVec(p.x + 0.4f * 0 - fx * 4.f, p.y - fy * 4.f, p.z + 0.4f - fz * 4.f); }
+    else if (n == "IS_GAMEPLAY_CAM_RENDERING") g_ret[0] = !g_renderScript;
+    else if (n == "CREATE_CAMERA") { int h = g_nextCam++; g_cams[h] = uint32_t(E(0)); g_ret[0] = uint64_t(h); }
+    else if (n == "SET_CAM_ACTIVE") { if (E(1)) g_activeCam = int(E(0)); }
+    else if (n == "SET_CAM_COORD") { g_camPos[0] = fcell(c[1]); g_camPos[1] = fcell(c[1], 1); g_camPos[2] = fcell(c[2]); }
+    else if (n == "RENDER_SCRIPT_CAMS") g_renderScript = E(0) && g_activeCam >= 0 && g_cams[g_activeCam] == joaat("DEFAULT_SCRIPTED_FLY_CAMERA");
+    else if (n == "IS_CAM_RENDERING") g_ret[0] = g_renderScript && int(E(0)) == g_activeCam;
+    else if (n == "DESTROY_CAM") { if (int(E(0)) == g_activeCam) { g_activeCam = -1; } g_cams.erase(int(E(0))); }
+    else if (n == "GET_FINAL_RENDERED_CAM_COORD") { if (g_renderScript) retVec(g_camPos[0], g_camPos[1], g_camPos[2]); else retVec(0, 0, 0); }
+    else if (n == "GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD") { if (++g_groundCalls >= 3) { writeFloat(E(2), 12.f); g_ret[0] = 1; } }
+    else if (n == "IS_WAYPOINT_ACTIVE") g_ret[0] = 1;
+    else if (n == "_GET_WAYPOINT_COORDS") retVec(500, 600, 0);
+    else if (n == "SET_TIME_SCALE") { g_timeScale = fcell(E(0)); ++g_timeScaleCalls; }
+    else if (n == "SET_WEATHER_TYPE") { if (uint32_t(c[1]) && uint32_t(c[2])) g_wPrev = g_wNext = uint32_t(c[0]); }
+    else if (n == "GET_PREV_WEATHER_TYPE_HASH_NAME") g_ret[0] = g_wPrev;
+    else if (n == "GET_NEXT_WEATHER_TYPE_HASH_NAME") g_ret[0] = g_wNext;
+    else if (n == "_SET_WEATHER_TYPE_FROZEN") g_wFrozen = uint32_t(c[0]) != 0;
+    else if (n == "SET_RAIN") g_wRain = fcell(c[0]);
+    else if (n == "SET_TRANSITION_TIMECYCLE_MODIFIER") { g_tcMod = uint32_t(c[0]); g_tcIdx = int(g_tcMod % 200); }
+    else if (n == "CLEAR_TIMECYCLE_MODIFIER") { g_tcMod = 0; g_tcIdx = -1; }
+    else if (n == "GET_TIMECYCLE_MODIFIER_INDEX") g_ret[0] = uint64_t(int64_t(g_tcIdx));
+    else if (n == "GET_ENTITY_MAX_HEALTH" || n == "GET_ENTITY_HEALTH") g_ret[0] = 200;
+    else if (n == "_CREATE_PERSISTENT_CHARACTER") retEnt(0x9000 + (E(0) & 0xFF));
+    else if (n == "_IS_PERSISTENT_CHARACTER_VALID") g_ret[0] = E(0) == 0x9000 + (joaat("player_jason") & 0xFF);
+    else if (n == "_FORCE_SPAWN_PERSCHAR") { if (!alive(0x8888)) { Ent e; e.kind = 0; e.model = mkey("cs_jason_test"); e.x = 900; e.y = 900; W[0x8888] = e; g_pedOk.insert(e.model);
+ } }
+    else if (n == "IS_PED_READY_TO_RENDER") g_ret[0] = 1;
+    else if (n == "VI_GET_PERSISTENT_CHARACTER") retEnt(0x9000 + (E(0) & 0xFF));
+    else if (n == "_GET_PERSCHAR_PED_INDEX") retEnt(alive(0x8888) && (E(0) == 0 || E(0) == 0x9000 + (joaat("player_jason") & 0xFF)) ? 0x8888 : 0);  // Jason's
+    else if (n == "GET_CLOCK_HOURS") g_ret[0] = 9;
+    else if (n == "_INVENTORY_GET_INVENTORY_ID_FROM_PED") g_ret[0] = g_inv.empty() ? uint64_t(-1) : 7;
+    else if (n == "INVENTORY_GET_GUID_FROM_ITEMID") { for (auto& [id, r] : g_inv) if (r.item == uint32_t(E(2))) { uint64_t* o = (uint64_t*)E(4); o[0] = id; o[1] = 0x5151; g_ret[0] = 1; break; } }
+    else if (n == "INVENTORY_GET_INVENTORY_ITEM") { auto f = g_inv.find(((uint64_t*)E(1))[0]); if (f != g_inv.end()) { invWrite(f->second, E(2)); g_ret[0] = 1; } }
+    else if (n == "_INVENTORY_GET_INVENTORY_ITEM_CHILD") { auto f = g_inv.find(((uint64_t*)E(1))[0]); size_t i = size_t(E(2));
+        if (f != g_inv.end() && i < f->second.kids.size()) { invWrite(g_inv[f->second.kids[i]], E(3)); g_ret[0] = 1; } }
+    else if (n == "_INVENTORY_EQUIP_ITEM_WITH_GUID") { auto f = g_inv.find(((uint64_t*)E(1))[0]); if (f != g_inv.end()) { f->second.worn = E(2) != 0; g_ret[0] = 1; } }
+    // vehicle presets (0.9.2): applying one puts it on the car; the car's presets and parts are the game's managed arrays
+    else if (n == "_0x6641A3E95C5A9BCF") { g_applied[E(0)] = uint32_t(E(2));
+        if (vtrackers::presetHasTracker(uint32_t(E(2)))) g_tracker[E(0)] = kIntegratedTracker; else g_tracker.erase(E(0)); }
+    else if (n == "_0xBAF45734DD937C4E") { ++g_removeCalls; if (g_removeWorks && g_tracker.count(E(0)) && g_tracker[E(0)] == uint32_t(E(2))) g_tracker.erase(E(0)); }
+    else if (n == "_0xC16C62D9131B10A7" || n == "_0xA94B764BC661FD57") {
+        static uint64_t arr[2][16]; uint64_t* a = arr[n == "_0xC16C62D9131B10A7" ? 0 : 1];
+        memset(a, 0, sizeof(arr[0])); a[0] = 0x7FFB10294750ull; a[2] = 2; uint32_t* d = (uint32_t*)&a[5];
+        if (n == "_0xC16C62D9131B10A7") { d[0] = 0x06540D01; d[1] = 0x1A465A63; } else { d[0] = 0x964A9DD9; d[1] = g_applied.count(E(0)) ? g_applied[E(0)] : 0x8B1EA617;
+            if (g_tracker.count(E(0))) { d[2] = g_tracker[E(0)]; a[2] = 3; } }
+        ((uint64_t*)E(2))[0] = (uint64_t)a; }
+    return g_ret;
+}
+}  // extern "C"
+
+// ------------------------------------------------------------------ the plugin's entry (main.cpp)
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID);
+namespace vehicles { std::string placementProbe(const std::string& model); }  // vehicles.cpp (lab vplace)
+namespace bodyguards { void spawnSquad(int n); }  // bodyguards.cpp (lab bg spawn)
+
+// ------------------------------------------------------------------ driving
+static std::vector<std::pair<int, bool>> g_pending;  // key events for the next frame
+static void frame() {
+    g_simTime += 1.0 / 60.0;
+    if (g_simCarry && W.count(g_playerPed)) { W[g_playerPed].x += g_simVx / 60.f; W[g_playerPed].y += g_simVy / 60.f; }
+    if (g_simCarry && g_simPhysAir && g_simTime >= g_simLandAt) { g_simPhysAir = g_simInAir = false; g_simVz = 0.f; }
+    g_block = 0;
+    simMove();
+    if (g_tpWorld) tpWorldTick();
+    for (auto& [vk, down] : g_pending) for (auto h : g_handlers) h(DWORD(vk), 1, 0, FALSE, FALSE, down ? FALSE : TRUE, down ? FALSE : TRUE);
+    g_pending.clear();
+    for (Script* s : g_scripts) {
+        if (!s->started) { getcontext(&s->ctx); s->ctx.uc_stack.ss_sp = s->stack.data(); s->ctx.uc_stack.ss_size = s->stack.size(); s->ctx.uc_link = &g_mainCtx; makecontext(&s->ctx, trampoline, 0); s->started = true; }
+        if (!s->done && g_simTime >= s->wakeAt) { g_cur = s; swapcontext(&g_mainCtx, &s->ctx); g_cur = nullptr; }
+    }
+}
+static void frames(int n) { for (int i = 0; i < n; ++i) frame(); }
+static void tap(int vk) { g_pending.push_back({vk, true}); frame(); g_pending.push_back({vk, false}); frame(); }
+static void hold(int vk, double secs) { g_pending.push_back({vk, true}); frames(int(secs * 60)); g_pending.push_back({vk, false}); frame(); }
+static void type(const char* s) { for (; *s; ++s) { int vk = (*s >= 'a' && *s <= 'z') ? *s - 32 : *s == ' ' ? VK_SPACE : *s; tap(vk); } }
+static void shot(const std::string& name) { g_drawOut = fopen((g_root + name + ".txt").c_str(), "w"); frame(); fclose(g_drawOut); g_drawOut = nullptr; }
+static int drawsThisFrame() { g_drawCount = 0; frame(); return g_drawCount; }
+
+// Navigate: select the row whose label starts with `label` in the current menu by scanning recorded text.
+static bool selectRow(const std::string& label, int maxSteps = 400) {
+    for (int i = 0; i < maxSteps; ++i) {
+        std::string tmp = g_root + "_probe.txt";
+        g_drawOut = fopen(tmp.c_str(), "w"); frame(); fclose(g_drawOut); g_drawOut = nullptr;
+        // the selected row is drawn in pure white (0xFFFFFFFF) at row text size 0.018
+        FILE* f = fopen(tmp.c_str(), "r"); char line[2048]; bool found = false;
+        while (fgets(line, sizeof line, f)) {
+            float x, y, sz; unsigned col; int al; char txt[1024] = {0};
+            if (sscanf(line, "T %f %f %f %x %d %1023[^\n]", &x, &y, &sz, &col, &al, txt) == 6 && std::fabs(sz - 0.018f) < 1e-4 && col == 0xFFFFFFFFu && al == 0)
+                if (std::string(txt).rfind(label, 0) == 0) found = true;
+        }
+        fclose(f);
+        if (found) return true;
+        tap(VK_DOWN);
+    }
+    return false;
+}
+static bool open(const std::string& label) { if (!selectRow(label)) return false; tap(VK_RETURN); frames(3); return true; }
+
+// ------------------------------------------------------------------ 0.10.2: the pad works the menu (KEROSENE_SIM_PAD=1)
+// The pad reaches Kerosene only through ViceHook's getPadState here (no keyboard-handler events), as it does for a pad
+// the handler doesn't pass on: it must open the menu, move in it, enter a page, go back and close it, while the menu
+// keeps the d-pad, A and B from the game (blockGameInput).
+static WORD g_simPadButtons = 0;
+struct SimPad { WORD buttons; BYTE leftTrigger, rightTrigger; SHORT lx, ly, rx, ry; };  // util::Pad's layout
+static BOOL simGetPadStateFn(SimPad* out) {
+    *out = SimPad{};
+    out->buttons = g_simPadButtons;
+    return TRUE;
+}
+static void padTap(WORD bits, WORD held = 0) {
+    g_simPadButtons = WORD(held | bits); frames(3);
+    g_simPadButtons = held; frames(3);
+}
+static std::string selectedRow() {
+    std::string tmp = g_root + "_probe.txt", found;
+    g_drawOut = fopen(tmp.c_str(), "w"); frame(); fclose(g_drawOut); g_drawOut = nullptr;
+    FILE* f = fopen(tmp.c_str(), "r"); char line[2048];
+    while (fgets(line, sizeof line, f)) {
+        float x, y, sz; unsigned col; int al; char txt[1024] = {0};
+        if (sscanf(line, "T %f %f %f %x %d %1023[^\n]", &x, &y, &sz, &col, &al, txt) == 6 && std::fabs(sz - 0.018f) < 1e-4 &&
+            col == 0xFFFFFFFFu && al == 0)
+            found = txt;
+    }
+    fclose(f);
+    return found;
+}
+static int padRun() {
+    Ent pl; pl.model = PLAYER_KEY; pl.x = 100; pl.y = 200; pl.z = 30; W[PLAYER] = pl;
+    simGetPadState() = reinterpret_cast<FARPROC>(&simGetPadStateFn);
+    printf("== 0.10.2: a pad works the menu (through getPadState only)\n");
+    DllMain((HMODULE)0x5000, DLL_PROCESS_ATTACH, nullptr);
+    frames(10);
+    const WORD kUp = 0x0001, kDown = 0x0002, kLeft = 0x0004, kA = 0x1000, kB = 0x2000, kRB = 0x0200;
+    g_simPadButtons = kRB; frames(3);
+    padTap(kLeft, kRB);
+    g_simPadButtons = 0; frames(3);
+    CHECK((g_block & VH_BLOCK_PAD_NAV) && (g_block & VH_BLOCK_KEYBOARD), "RB + d-pad left opens the menu (d-pad, A, B kept from the game)");
+    const std::string first = selectedRow();
+    padTap(kDown);
+    const std::string second = selectedRow();
+    CHECK(!first.empty() && !second.empty() && first != second, "d-pad down moves the selection (%s -> %s)", first.c_str(), second.c_str());
+    padTap(kUp);
+    CHECK(selectedRow() == first, "d-pad up moves it back (%s)", first.c_str());
+    padTap(kDown);
+    padTap(kA);
+    const std::string inside = selectedRow();
+    CHECK(!inside.empty() && inside != second, "A opens the page (%s -> %s)", second.c_str(), inside.c_str());
+    padTap(kB);
+    CHECK(selectedRow() == second, "B goes back to it (%s)", second.c_str());
+    // Held: the selection repeats, as with the keyboard.
+    g_simPadButtons = kDown; frames(60); g_simPadButtons = 0; frames(3);
+    const std::string after = selectedRow();
+    CHECK(after != second, "holding d-pad down keeps moving (%s)", after.c_str());
+    CHECK(g_block & VH_BLOCK_PAD_NAV, "still kept from the game while the menu is open");
+    g_simPadButtons = kRB; frames(3);
+    padTap(kLeft, kRB);
+    g_simPadButtons = 0; frames(5);
+    CHECK(!(g_block & VH_BLOCK_PAD_NAV), "RB + d-pad left closes it, and the game gets the pad back");
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}
+
+// Under MiniXS (KEROSENE_SIM_LAYER=minixs, or minixs-migrate with the menu saved on F1): named "MiniXS (larp)", menu on
+// F4, and MiniXS's own keys (F1 / F10 menu, F3 panel, F5 force on-foot, F6 mouse, F7 first person, F8 auto-center, F12
+// screenshot) can't be hotkeys.
+static int miniXSRun(const std::string& mode) {
+    printf("== MiniXS: hotkeys (%s)\n", mode.c_str());
+    DllMain((HMODULE)0x5000, DLL_PROCESS_ATTACH, nullptr);
+    frames(10);
+    std::string ready; for (auto& l : g_logs) if (l.find(" ready (game ") != std::string::npos) ready = l;
+    CHECK(ready.find("MiniXS (larp)") != std::string::npos && ready.find("F4 opens the menu") != std::string::npos,
+          "the start line: %s", ready.c_str());
+    if (mode == "minixs-migrate") {
+        bool logged = false; for (auto& l : g_logs) logged = logged || l.find("menu_key = F1 is MiniXS's settings menu; using F4 instead") != std::string::npos;
+        bool f5 = false; for (auto& l : g_logs) f5 = f5 || l.find("clean_key = F5 is MiniXS's force on-foot toggle") != std::string::npos;
+        CHECK(logged && f5, "a saved F1 menu key and an F5 clean key go back to automatic (F4, F2), said in the log");
+    }
+    for (int vk : {VK_F1, VK_F3, VK_F5, VK_F7, VK_F8, VK_F10, VK_F12}) {
+        tap(vk); frames(5);
+        CHECK(!(g_block & VH_BLOCK_KEYBOARD), "F%d (MiniXS's own) doesn't open the menu", vk - VK_F1 + 1);
+    }
+    tap(VK_F4); frames(5);
+    CHECK(g_block & VH_BLOCK_KEYBOARD, "F4 opens it");
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}
+
+// Under Nerr (KEROSENE_SIM_LAYER=nerr, or nerr-migrate with Ghost Observer saved on F4): larp.exe in runtime\bin with
+// "Nerr Launcher.exe" two folders up, named "Nerr (larp)": menu F5, clean F8, Ghost Observer Home, and Nerr's own
+// F1-F4 (settings, FPS advisor, panels), F7 (Menyoo) and F9 (mouse) can't be hotkeys.
+static int nerrRun(const std::string& mode) {
+    Ent pl; pl.model = PLAYER_KEY; pl.x = 100; pl.y = 200; pl.z = 30; W[PLAYER] = pl;
+    std::filesystem::create_directories(g_root + "nerr/runtime/bin");
+    { FILE* f = fopen((g_root + "nerr/Nerr Launcher.exe").c_str(), "w"); fclose(f); }
+    if (mode == "nerr-migrate") {
+        FILE* f = fopen((g_root + "mods/Kerosene/settings.ini").c_str(), "w");
+        fprintf(f, "ghost_key=F4\n");
+        fclose(f);
+    }
+    printf("== Nerr: hotkeys of its own (%s)\n", mode.c_str());
+    DllMain((HMODULE)0x5000, DLL_PROCESS_ATTACH, nullptr);
+    frames(10);
+    std::string ready; for (auto& l : g_logs) if (l.find(" ready (game ") != std::string::npos) ready = l;
+    CHECK(ready.find("Nerr (larp)") != std::string::npos && ready.find("F5 opens the menu") != std::string::npos,
+          "the start line: %s", ready.c_str());
+    if (mode == "nerr-migrate") {
+        bool logged = false; for (auto& l : g_logs) logged = logged || l.find("ghost_key = F4 is Nerr's pipeline panel; using Home instead") != std::string::npos;
+        CHECK(logged, "a Ghost Observer key saved on F4 (Nerr's pipeline panel) goes to Home, said in the log");
+    }
+    for (int vk : {VK_F1, VK_F2, VK_F3, VK_F4, VK_F7, VK_F9}) {
+        tap(vk); frames(5);
+        CHECK(!(g_block & VH_BLOCK_KEYBOARD), "F%d (Nerr's own) doesn't open the menu", vk - VK_F1 + 1);
+    }
+    tap(VK_F5); frames(5);
+    CHECK(g_block & VH_BLOCK_KEYBOARD, "F5 opens it");
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}
+
+// Under larp (KEROSENE_SIM_LAYER=larp, or larp-migrate with an old settings.ini): the automatic keys (F4 menu, F3 clean,
+// F1 Ghost Observer) stay off larp's own (F5 force on-foot, F6 mouse, F7 first person, F8 auto-center, F9 panel, F10
+// settings), and a saved key that is one of larp's goes back to automatic. PR #49 (Marek-Codex), issues #43 and #39.
+static int larpRun(const std::string& mode) {
+    Ent pl; pl.model = PLAYER_KEY; pl.x = 100; pl.y = 200; pl.z = 30; W[PLAYER] = pl;
+    const bool miniXS = mode.compare(0, 6, "minixs") == 0;
+    if (mode == "larp-migrate") {  // 0.10.1's keys saved (F5 menu, F8 clean: #43), and an F7 menu key from before 0.9.1 (#5)
+        FILE* f = fopen((g_root + "mods/Kerosene/settings.ini").c_str(), "w");
+        fprintf(f, "menu_key=F5\nclean_key=F8\nghost_key=F7\n");
+        fclose(f);
+    }
+    if (mode == "minixs-migrate") {  // a menu key saved on F1, MiniXS's own menu, and F5, its force on-foot
+        FILE* f = fopen((g_root + "mods/Kerosene/settings.ini").c_str(), "w");
+        fprintf(f, "menu_key=F1\nclean_key=F5\n");
+        fclose(f);
+    }
+    if (miniXS) return miniXSRun(mode);
+    if (mode.compare(0, 4, "nerr") == 0) return nerrRun(mode);
+    printf("== issues #5, #43, #39 (PR #49): hotkeys under larp (%s)\n", mode.c_str());
+    DllMain((HMODULE)0x5000, DLL_PROCESS_ATTACH, nullptr);
+    frames(10);
+    const bool migrate = mode == "larp-migrate";
+    std::string ready; for (auto& l : g_logs) if (l.find(" ready (game ") != std::string::npos) ready = l;
+    CHECK(ready.find("larp (CNF)") != std::string::npos && ready.find("F4 opens the menu") != std::string::npos,
+          "the start line: %s", ready.c_str());
+    if (migrate) {
+        auto logged = [](const char* s) { for (auto& l : g_logs) if (l.find(s) != std::string::npos) return true; return false; };
+        bool told = false; for (auto& n : g_notes) told = told || n.find("F5 is larp's force on-foot toggle, so it's F4 now") != std::string::npos;
+        CHECK(logged("menu_key = F5 is larp's force on-foot toggle; using F4 instead") && told,
+              "a saved F5 menu key goes back to automatic (F4), said in the log and a notification");
+        CHECK(logged("clean_key = F8 is larp's vehicle camera auto-center; using F3 instead"), "a saved F8 clean key goes to F3");
+        CHECK(logged("ghost_key = F7 is larp's first-person view; using F1 instead"), "a saved F7 key goes back too (F1)");
+    }
+    for (int vk : {VK_F5, VK_F7, VK_F8}) {
+        tap(vk); frames(5);
+        CHECK(!(g_block & VH_BLOCK_KEYBOARD), "F%d (larp's own) doesn't open the menu", vk - VK_F1 + 1);
+    }
+    tap(VK_F4); frames(5);
+    CHECK(g_block & VH_BLOCK_KEYBOARD, "F4 opens it");
+    FILE* f = fopen((g_root + "mods/Kerosene/settings.ini").c_str(), "r"); char line[256]; std::string menuLine;
+    if (f) { while (fgets(line, sizeof line, f)) if (strncmp(line, "menu_key=", 9) == 0) menuLine = line; fclose(f); }
+    (void)menuLine;
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}
+
+// ------------------------------------------------------------------ 0.9.2: teleports land on the ground (KEROSENE_SIM_TP=1)
+namespace locations { bool teleportTo(const std::string& idOrName); std::string check(const std::string& category, int first, int count); }
+namespace teleport { bool busy(); }
+namespace bookmarks { void undo(); }
+namespace jobs { bool post(const char* label, std::function<void()> fn); bool busy(); }
+static double tpWait(double maxSecs) { const double t0 = g_simTime; frames(2); while ((teleport::busy() || jobs::busy()) && g_simTime - t0 < maxSecs) frame(); return g_simTime - t0; }
+static bool notedSince(const std::string& s, size_t from) { for (size_t i = from; i < g_notes.size(); ++i) if (g_notes[i].find(s) != std::string::npos) return true; return false; }
+static int loggedSince(const std::string& s, double t0) { int n = 0; for (size_t i = 0; i < g_logs.size(); ++i) if (g_logT[i] >= t0 && g_logs[i].find(s) != std::string::npos) ++n; return n; }
+static int tpRun() {
+    g_tpWorld = true;
+    g_vehKeys.insert(mkey("banshee"));
+    Ent pl; pl.model = PLAYER_KEY; pl.x = 100; pl.y = 200; pl.z = 13; W[PLAYER] = pl;
+    { FILE* f = fopen((g_root + "mods/Kerosene/locations.txt").c_str(), "a");
+      fprintf(f, "LTVOID|20000|20000|0|Other|Test|Test||Off The Map|\nLTEXACT|-4000|5000|0|Other|Test|Test||Exact Test|\n"); fclose(f);
+      f = fopen((g_root + "mods/Kerosene/locations_fixes.txt").c_str(), "w");
+      fprintf(f, "LTEXACT|-4000.00|5000.00|%.2f\n", tpT(-4000.f, 5000.f) + 1.f); fclose(f); }
+    printf("== 0.9.2: teleports land on the ground (simulated terrain and collision streaming)\n");
+    DllMain((HMODULE)0x5000, DLL_PROCESS_ATTACH, nullptr);
+    frames(60);
+    auto go = [](const char* id) { const size_t n = g_notes.size(); const double t0 = g_simTime; locations::teleportTo(id); const double t = tpWait(30); (void)t0; return std::make_pair(n, t); };
+
+    { auto [n, t] = go("L529"); const float T = tpT(-4476.2f, 5312.8f); const float z = playerPos().z;
+      CHECK(std::fabs(z - (T + 1.f)) < 0.6f && !W[PLAYER].frozen && notedSince("Mount Mountain", n),
+            "a hill (Mount Mountain, ground %.0f m): on top at z %.1f in %.1f s, free to move", T, z, t);
+      CHECK(t < 3.0, "no long hover: %.1f s (the old way: 5 s at 800 m, then z 5, under the hill)", t);
+      frames(180); CHECK(std::fabs(playerPos().z - (T + 1.f)) < 0.6f, "still standing on it 3 s later (z %.1f)", playerPos().z); }
+
+    { auto [n, t] = go("L1557"); const float z = playerPos().z;
+      CHECK(std::fabs(z - 0.5f) < 0.3f && notedSince("Teleported to Atlantic Ocean (in the water)", n), "the open sea (Atlantic Ocean): on the surface at z %.1f in %.1f s", z, t);
+      frames(180); CHECK(playerPos().z > -2.f, "and stays there, swimming (z %.1f)", playerPos().z); }
+
+    { auto [n, t] = go("L3751"); const float z = playerPos().z;
+      CHECK(std::fabs(z - 4.5f) < 0.3f && notedSince("(in the water)", n), "a river (Leith River, bed 1 m, water 4 m): on the water at z %.1f, not on the bed (%.1f s)", z, t); }
+
+    { const Ent before = playerPos(); auto [n, t] = go("LTVOID"); const Ent& now = playerPos();
+      CHECK(std::hypot(now.x - before.x, now.y - before.y) < 0.5f && std::fabs(now.z - before.z) < 0.6f && !now.frozen && notedSince("back where you were", n),
+            "off the map (nothing ever loads): back where you started after %.1f s, never dropped (z %.1f)", t, now.z);
+      frames(120); CHECK(std::fabs(playerPos().z - before.z) < 0.6f, "and standing there (z %.1f)", playerPos().z); }
+
+    { const Ent at = playerPos(); g_playerVeh = newEnt(1, mkey("banshee"), at.x + 3.f, at.y, at.z, 0.f); frames(5);
+      auto [n, t] = go("L1340"); const float T = tpT(-5298.0f, 6315.9f); const Ent& v = W[g_playerVeh];
+      CHECK(v.z > T + 0.9f && v.z < T + 1.6f && !v.frozen && alive(g_playerVeh) && notedSince("Maple Syrup Hill", n),
+            "in a car (Maple Syrup Hill, ground %.0f m): the car is on top at z %.1f, in %.1f s", T, v.z, t);
+      frames(120); CHECK(std::fabs(W[g_playerVeh].z - (T + 1.f)) < 0.7f, "the car stays on the ground (z %.1f)", W[g_playerVeh].z);
+      W[PLAYER].x = v.x + 2.f; W[PLAYER].y = v.y; W[PLAYER].z = v.z; g_playerVeh = 0; frames(5); }
+
+    { auto [n, t] = go("LTEXACT"); const float T = tpT(-4000.f, 5000.f); const Ent& p = playerPos();
+      CHECK(std::fabs(p.x + 4000.f) < 0.1f && std::fabs(p.y - 5000.f) < 0.1f && std::fabs(p.z - (T + 1.f)) < 0.3f && !p.frozen,
+            "a checked (fixed) spot: exactly there (z %.1f), held until loaded (%.1f s)", p.z, t); }
+
+    { frames(5); g_flakyNext = true; const double t0 = g_simTime; auto [n, t] = go("L1851"); frames(240); const float T = tpT(-4315.8f, 3220.5f);
+      CHECK(loggedSince("sank to", t0) >= 1 && std::fabs(playerPos().z - (T + 1.f)) < 0.6f && !W[PLAYER].frozen,
+            "the ground gives way just after landing (collision not solid yet): caught, put back on top (z %.1f, ground %.0f)", playerPos().z, T); }
+
+    { g_collReports = false; auto [n, t] = go("L532"); const float T = tpT(-5691.9f, 3966.9f);
+      CHECK(std::fabs(playerPos().z - (T + 1.f)) < 0.6f && t < 3.0, "the game never says \"collision loaded\": the ground probe decides (z %.1f, %.1f s)", playerPos().z, t);
+      g_collReports = true; }
+
+    { const Ent before = playerPos(); go("L1922"); const size_t n = g_notes.size(); bookmarks::undo(); tpWait(10); const Ent& p = playerPos();
+      CHECK(std::hypot(p.x - before.x, p.y - before.y) < 0.5f && std::fabs(p.z - before.z) < 0.6f && notedSince("Back where you were", n), "Undo Last Teleport: back on the hill you left (z %.1f)", p.z); }
+
+    { go("L529"); const size_t n = g_notes.size(); locations::teleportTo("L528"); locations::teleportTo("L1926"); tpWait(20);
+      CHECK(notedSince("Still teleporting", n), "a second teleport while one runs is refused, not queued"); }
+
+    if (!getenv("KEROSENE_SIM_TP_QUICK")) for (const char* cat : {"nature", "all"}) {
+        static bool done; static std::string summary; done = false;
+        const double t0 = g_simTime;
+        const std::string c = cat == std::string("all") ? std::string() : std::string(cat);
+        jobs::post("check", [c] { summary = locations::check(c, 0, 100000); done = true; });
+        while (!done && g_simTime - t0 < 20000) frame();
+        int ok = 0, bad = 0; std::string firstBad;
+        for (size_t i = 0; i < g_logs.size(); ++i) if (g_logT[i] > t0 && g_logs[i].find("tpcheck: ") != std::string::npos) {
+            const bool good = g_logs[i].find("): ok") != std::string::npos;
+            ok += good; bad += !good; if (!good && firstBad.empty()) firstBad = g_logs[i]; }
+        printf("    %s\n", summary.c_str());
+        const int expectBad = c.empty() ? 1 : 0;  // "all" includes the off-the-map test place
+        CHECK(done && bad == expectBad, "every %s place lands and holds: %d ok, %d not%s%s", cat, ok, bad, bad > expectBad ? ": " : "", bad > expectBad ? firstBad.c_str() : "");
+    }
+
+    printf("== native argument counts vs NativeDB\n");
+    if (g_argMismatch.empty()) CHECK(true, "every native call pushed the cell count the NativeDB lists");
+    for (auto& [nm, pe] : g_argMismatch) CHECK(false, "%s pushed %d cells, NativeDB says %d", nm.c_str(), pe.first, pe.second);
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}
+
+void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std::string>& logs, const std::vector<std::string>& notes);  // addons_test.cpp
+void bodyshapeTest(int& pass, int& fail, void (*frames)(int));  // bodyshape_test.cpp
+void simTap(int vk) { tap(vk); }                // for addons_test.cpp
+void simType(const char* s) { type(s); }
+
+int main() {
+    for (auto& n : kNDB) g_ndb[n.id] = &n;
+    if (const char* l = getenv("KEROSENE_SIM_LAYER")) return larpRun(l);
+    if (getenv("KEROSENE_SIM_TP")) return tpRun();
+    if (getenv("KEROSENE_SIM_PAD")) return padRun();
+    // fake game content
+    FILE* vf = fopen("/tmp/veh_names.txt", "r"); char buf[256];
+    while (fgets(buf, sizeof buf, vf)) { std::string s(buf); while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back(); g_vehKeys.insert(mkey(s)); }
+    fclose(vf);
+    g_boats.insert(mkey("dinghy")); g_boats.insert(mkey("speeder700gt")); g_boats.insert(mkey("contender"));
+    FILE* kf = fopen("/tmp/kits.txt", "r");
+    while (fgets(buf, sizeof buf, kf)) { std::string s(buf); while (!s.empty() && (s.back() == '\n')) s.pop_back(); uint64_t k = mkey(s); if (k % 3 != 0) g_pedOk.insert(k); }  // ~2/3 accepted
+    fclose(kf);
+    // the animals (0.10.0): real models, all accepted here. From the repo's peds.txt, not the copy under test, so an old
+    // peds.txt in the mods folder can't make the fake game reject them.
+    if (FILE* pf = fopen("../../data/peds.txt", "r")) {
+        while (fgets(buf, sizeof buf, pf)) {
+            std::string s(buf);
+            if (s.rfind("Animals/", 0) != 0) continue;
+            const size_t a = s.find('|'), b = s.find('|', a + 1);
+            g_pedOk.insert(mkey(s.substr(a + 1, b - a - 1)));
+        }
+        fclose(pf);
+    }
+    g_pedOk.insert(PLAYER_KEY);
+    Ent pl; pl.model = PLAYER_KEY; pl.x = 100; pl.y = 200; pl.z = 30; pl.h = 0.5f; W[PLAYER] = pl;
+    uint64_t someKit = 0; for (uint64_t k : g_pedOk) if (k != PLAYER_KEY) { someKit = k; break; }
+    for (int i = 0; i < 5; ++i) newEnt(0, someKit, 105.f + i, 203.f, 30.f, 0.f);
+    for (int i = 0; i < 3; ++i) newEnt(1, mkey("banshee"), 110.f + i * 4, 190.f, 30.f, 0.f);
+
+    printf("== boot\n");
+    DllMain((HMODULE)0x5000, DLL_PROCESS_ATTACH, nullptr);
+    DllMain((HMODULE)0x5000, DLL_PROCESS_ATTACH, nullptr);  // issue #9: the host starts the plugin's scripts a second time
+    frames(5);
+    CHECK(!g_notes.empty() && g_notes[0].find("ready") != std::string::npos, "startup notification: %s", g_notes.empty() ? "-" : g_notes[0].c_str());
+    { int readyNotes = 0, readyLogs = 0, listLogs = 0;
+      for (auto& n : g_notes) readyNotes += n.find("ready") != std::string::npos;
+      for (auto& l : g_logs) { readyLogs += l.find(" ready (game ") != std::string::npos; listLogs += l.find("vehicles.txt: ") != std::string::npos; }
+      CHECK(readyNotes == 1 && readyLogs == 1 && listLogs == 1, "started twice, ran once: %d ready notification, %d ready log line, %d vehicles.txt load", readyNotes, readyLogs, listLogs); }
+    CHECK(!g_handlers.empty(), "keyboard handler registered");
+    { int live = 0; for (Script* s : g_scripts) live += !s->done;
+      CHECK(live == 2, "two script fibers run (UI + worker); the second start of each stopped (%d live of %zu)", live, g_scripts.size()); }
+
+    printf("== model validation in the background\n");
+    frames(120);
+    int vchk = 0, pchk = 0; for (auto& k : g_calls) { if (k.name == "IS_MODEL_A_VEHICLE") ++vchk; if (k.name == "IS_MODEL_A_PED") ++pchk; }
+    CHECK(vchk >= 327, "every vehicle checked (%d IS_MODEL_A_VEHICLE calls)", vchk);
+    CHECK(pchk >= 2319, "every ped checked (%d IS_MODEL_A_PED calls)", pchk);
+    { const Call* c = lastCall("IS_MODEL_A_PED"); CHECK(c && c->cells.size() == 1 && (c->cells[0] >> 32) != 0, "model natives get the full 64-bit key (0x%016llX)", c ? (unsigned long long)c->cells[0] : 0ull); }
+
+    printf("== menu open, home\n");
+    tap(VK_F7); frames(20);
+    shot("01_home");
+    CHECK(g_block & VH_BLOCK_KEYBOARD, "game keyboard blocked while the menu is open");
+    int before = g_drawCount; (void)before;
+    int d = drawsThisFrame();
+    CHECK(d > 50 && d < 900, "draw calls per frame with the menu open: %d", d);
+
+    printf("== keys still reach the menu while the game's keyboard is blocked\n");
+    CHECK(open("Vehicle Spawner"), "navigated into Vehicle Spawner with arrows (input via ViceHook's handler)");
+    shot("02_spawner");
+    CHECK(open("Super"), "opened category Super");
+    shot("03_super");
+    CHECK(selectRow("Emerus", 20), "found Emerus in Super");
+    tap(VK_RETURN); frames(10);
+    { const Call* c = lastCall("<spawnVehicle>"); CHECK(c != nullptr, "spawnVehicle called"); }
+    CHECK(g_playerVeh != 0 && alive(g_playerVeh), "player seated in the spawned vehicle (Spawn Inside)");
+    uint64_t first = g_playerVeh;
+    tap(VK_DOWN); tap(VK_RETURN); frames(10);
+    CHECK(first != 0, "first spawn recorded");
+    CHECK(g_playerVeh != first && alive(g_playerVeh), "second spawn: player moved to the new vehicle");
+    CHECK(!alive(first), "Despawn Previous deleted the first vehicle");
+    CHECK(W[first].mission, "deleted vehicle was made a mission entity first");
+    CHECK(W[first].frozen, "the car you sat in was held still until you were in the new one, then removed");
+
+    // Issue #8: one Kerosene vehicle at a time, however fast you click; none ever overlaps another vehicle.
+    auto ourCars = [&]() { std::vector<uint64_t> v; for (auto& [id, e] : W) if (e.kind == 1 && !e.deleted && id >= 0x3008) v.push_back(id); return v; };
+    auto boxesOverlap = [](const Ent& a, const Ent& b) {  // 5.2 x 2.3 m cars (the defaults), 1 m clear between them
+        if (std::fabs(a.z - b.z) > 3.5f) return false;
+        const float hl = 2.6f, hw = 1.15f, gap = 1.0f, dx = b.x - a.x, dy = b.y - a.y;
+        const float ax[4][2] = {{-std::sin(a.h), std::cos(a.h)}, {std::cos(a.h), std::sin(a.h)}, {-std::sin(b.h), std::cos(b.h)}, {std::cos(b.h), std::sin(b.h)}};
+        auto rad = [&](const Ent& o, const float* u) { float fx = -std::sin(o.h), fy = std::cos(o.h); return hl * std::fabs(fx * u[0] + fy * u[1]) + hw * std::fabs(fy * u[0] - fx * u[1]); };
+        for (auto& u : ax) if (std::fabs(dx * u[0] + dy * u[1]) > rad(a, u) + rad(b, u) + gap) return false;
+        return true; };
+    auto anyOverlap = [&]() { std::vector<uint64_t> all; for (auto& [id, e] : W) if (e.kind == 1 && !e.deleted) all.push_back(id);
+        for (size_t i = 0; i < all.size(); ++i) for (size_t j = i + 1; j < all.size(); ++j) if (boxesOverlap(W[all[i]], W[all[j]])) return true; return false; };
+    { size_t notesBefore = g_notes.size(); int spawnsBefore = countCalls("<spawnVehicle>");
+      tap(VK_RETURN); tap(VK_RETURN); frames(20);  // two quick clicks
+      int spawned = 0; for (size_t i = notesBefore; i < g_notes.size(); ++i) spawned += g_notes[i].rfind("Spawned ", 0) == 0;
+      CHECK(ourCars().size() == 1, "two quick clicks with Despawn Previous: %zu Kerosene vehicle in the world", ourCars().size());
+      CHECK(spawned == countCalls("<spawnVehicle>") - spawnsBefore, "one \"Spawned\" notification per vehicle made (%d for %d)", spawned, countCalls("<spawnVehicle>") - spawnsBefore); }
+    CHECK(!anyOverlap(), "no two vehicles overlap after the swaps");
+
+    printf("== a vehicle that sinks through the ground is put back\n");
+    g_sinkNext = true;
+    tap(VK_RETURN); frames(45);
+    CHECK(ourCars().size() == 1 && W[ourCars()[0]].z > 25.f, "sank to z -50 on its first frame, put back at z %.1f", ourCars().empty() ? 0.f : W[ourCars()[0]].z);
+    CHECK(!anyOverlap(), "still nothing overlaps");
+
+    printf("== Despawn Previous off: many vehicles, each in its own clear spot\n");
+    auto toggleRow = [&](const char* label) { bool ok = selectRow(label, 20); tap(VK_RETURN); frames(3); return ok; };
+    tap(VK_BACK); frames(3);
+    CHECK(toggleRow("Spawn Inside") && toggleRow("Despawn Previous"), "Spawn Inside and Despawn Previous switched off");
+    CHECK(open("Super"), "back in Super");
+    CHECK(selectRow("Emerus", 20), "found Emerus again");
+    const Ent seat = W[g_playerVeh];
+    for (int i = 0; i < 6; ++i) { tap(VK_RETURN); frames(12); }
+    CHECK(ourCars().size() == 7, "six more spawns kept: %zu Kerosene vehicles", ourCars().size());
+    CHECK(!anyOverlap(), "none of them overlaps another vehicle (yours and the 3 parked Banshees included)");
+    { float far = 0; for (uint64_t id : ourCars()) far = std::max(far, std::hypot(W[id].x - seat.x, W[id].y - seat.y));
+      CHECK(far < 25.f, "parked around you like a car park (farthest %.1f m from you)", far); }
+    tap(VK_BACK); frames(3);
+    CHECK(toggleRow("Spawn Inside") && toggleRow("Despawn Previous"), "Spawn Inside and Despawn Previous back on");
+    CHECK(open("Super"), "back in Super");
+    CHECK(selectRow("Emerus", 20), "found Emerus once more");
+    tap(VK_RETURN); frames(20);
+    CHECK(ourCars().size() == 1 && alive(g_playerVeh) && ourCars()[0] == g_playerVeh,
+          "Despawn Previous on again: one spawn removed all 7 others (%zu left, you're in it)", ourCars().size());
+    CHECK(!anyOverlap(), "and nothing overlaps");
+    { Ent& car = W[g_playerVeh]; car.x = 100.f; car.y = 200.f; }  // the spawns above moved you ahead: back to the start for the tests below
+
+    printf("== Police & Service: a police car is the model with a police preset applied (0.9.2)\n");
+    tap(VK_BACK); frames(3);
+    CHECK(open("Police & Service"), "opened Police & Service");
+    CHECK(selectRow("Police Lowline", 60), "found Police Lowline");
+    { size_t notes = g_notes.size(); tap(VK_RETURN); frames(40);
+      const uint64_t car = g_playerVeh;
+      CHECK(alive(car) && W[car].model == mkey("lowline") && g_applied.count(car) && g_applied[car] == 0x25A217E7u,
+            "a Lowline, with the first police preset 0x25A217E7 applied (got 0x%08X)", g_applied.count(car) ? g_applied[car] : 0u);
+      bool said = false; for (size_t i = notes; i < g_notes.size(); ++i) said = said || g_notes[i] == "Spawned Police Lowline";
+      CHECK(said, "the notification names it: Spawned Police Lowline"); }
+    { tap(VK_RETURN); frames(40); const uint64_t car = g_playerVeh;
+      CHECK(g_applied.count(car) && g_applied[car] == 0xFEB8CA15u, "spawned again: the next police preset, 0xFEB8CA15 (got 0x%08X)", g_applied.count(car) ? g_applied[car] : 0u); }
+    CHECK(!selectRow("Police Stockade", 60) && !selectRow("Police Tempesta", 60),
+          "no Police Stockade or Police Tempesta: they're Gruppe Sechs Stockade and Tempesta (Black) now (0.10.0)");
+    { Ent& car = W[g_playerVeh]; car.x = 100.f; car.y = 200.f; }
+
+    printf("== no trackers on spawned vehicles (0.9.2)\n");
+    { const uint64_t car = g_playerVeh;  // the second Police Lowline: its police preset has integrated_tracker
+      CHECK(!g_tracker.count(car) && g_applied.count(car) && g_applied[car] == 0xFEB8CA15u,
+            "Police Lowline: the tracker its police preset fits is taken off, and it stays the police car (preset 0x%08X)", g_applied.count(car) ? g_applied[car] : 0u); }
+    tap(VK_BACK); frames(3);
+    CHECK(open("Super"), "opened Super");
+    CHECK(selectRow("Emerus", 20), "found Emerus");
+    { const int calls = g_removeCalls; tap(VK_RETURN); frames(60); const uint64_t car = g_playerVeh;
+      CHECK(W[car].model == mkey("emerus") && !g_tracker.count(car) && g_removeCalls > calls,
+            "an Emerus that came with a tracker: taken off with the game's remove call (%d calls)", g_removeCalls - calls);
+      CHECK(!g_applied.count(car), "and its preset is left alone (the remove call worked)"); }
+    g_removeWorks = false;
+    { tap(VK_RETURN); frames(60); const uint64_t car = g_playerVeh;
+      CHECK(!g_tracker.count(car) && g_applied.count(car) && !vtrackers::presetHasTracker(g_applied[car]),
+            "the game ignores the remove call: the plain spawn is put on a tracker-free preset (0x%08X), no tracker", g_applied.count(car) ? g_applied[car] : 0u);
+      CHECK(W[car].visible, "and it's drawn after the preset change"); }
+    { size_t logs = g_logs.size(), notes = g_notes.size(); tap(VK_BACK); frames(3);
+      CHECK(open("Police & Service") && selectRow("Police Lowline", 60), "back to Police Lowline");
+      tap(VK_RETURN); frames(150); const uint64_t car = g_playerVeh;
+      bool said = false; for (size_t i = logs; i < g_logs.size(); ++i) said = said || g_logs[i].find("stays on after") != std::string::npos;
+      CHECK(g_applied.count(car) && !vtrackers::presetHasTracker(0x06540D01u) && g_applied[car] != 0x06540D01u && g_applied[car] != 0x1A465A63u && said &&
+            notedSince("Couldn't remove the tracker from Police Lowline", notes),
+            "a police version whose tracker won't come off keeps its police preset (0x%08X), and you're told", g_applied.count(car) ? g_applied[car] : 0u); }
+    g_removeWorks = true;
+    tap(VK_BACK); frames(3);
+    CHECK(selectRow("No Trackers", 30), "Vehicle Spawner has No Trackers");
+    tap(VK_RETURN); frames(3);
+    CHECK(open("Super") && selectRow("Emerus", 20), "Super > Emerus with No Trackers off");
+    { const int calls = g_removeCalls; tap(VK_RETURN); frames(60); const uint64_t car = g_playerVeh;
+      CHECK(g_tracker.count(car) && g_removeCalls == calls, "No Trackers off: the Emerus keeps its tracker, no remove call"); 
+      size_t notes = g_notes.size(); Vehicle v; v.a = car; v.b = 0xBEEF;
+      vtrackers::watch(v, true, std::string(), true); frames(40);  // Vehicle Options > Remove Tracker
+      CHECK(!g_tracker.count(car) && notedSince("Tracker removed from Emerus", notes) && !g_applied.count(car),
+            "Vehicle Options > Remove Tracker: taken off, said, its look kept"); }
+    printf("== presets drawn without a body so far: the tracker fallback never picks one for a plain car (0.10.0)\n");
+    CHECK(vpresets::bodyless(0x526BC3A0u) && vpresets::bodyless(0x6459677Bu) && vpresets::bodyless(0x691E2C3Bu) && !vpresets::bodyless(0x06540D01u),
+          "the Stockade's and Tempesta's police presets are listed as body-less, a plain preset isn't");
+    tap(VK_BACK); frames(3);
+    CHECK(selectRow("No Trackers", 30), "No Trackers back on"); tap(VK_RETURN); frames(3);
+    CHECK(open("Super"), "in Super again");
+    { Ent& car = W[g_playerVeh]; car.x = 100.f; car.y = 200.f; }
+
+    printf("== search\n");
+    tap(VK_BACK); frames(3);
+    CHECK(open("Search All Vehicles"), "opened vehicle search");
+    tap(VK_RETURN); type("dom"); tap(VK_RETURN); frames(3);
+    shot("04_search");
+    CHECK(selectRow("Dominator", 20), "search \"dom\" lists the Dominators");
+
+    printf("== hold-to-scroll never skips a row\n");
+    tap(VK_BACK); tap(VK_BACK); frames(3);
+    CHECK(open("Peds"), "opened Peds");
+    CHECK(open("Model Changer"), "opened Model Changer");
+    CHECK(open("Mission & Other"), "opened the largest ped category");
+    shot("05_peds_category");
+    hold(VK_DOWN, 3.0);
+    shot("06_peds_scrolled");
+    {   // the counter "N / M" in the title bar tells where the selection is
+        FILE* f = fopen((g_root + "06_peds_scrolled.txt").c_str(), "r"); char l[2048]; int sel = 0, tot = 0;
+        while (fgets(l, sizeof l, f)) { float a, b, c; unsigned col; int al; int n1, n2; if (sscanf(l, "T %f %f %f %x %d %d / %d", &a, &b, &c, &col, &al, &n1, &n2) == 7) { sel = n1; tot = n2; } }
+        fclose(f);
+        // 3 s hold at 60 fps: 1 press + 0.32 s delay + 0.88 s at 75 ms + 1.8 s at 30 ms (one row per fire, max one per frame)
+        CHECK(sel >= 60 && sel <= 80 && tot > 300, "held Down 3 s: row %d of %d (expected ~73, no skips, no runaway)", sel, tot);
+    }
+    tap(VK_RETURN); frames(40);
+    CHECK(g_playerPed != PLAYER && alive(g_playerPed), "model changer: you control a new ped (CHANGE_PLAYER_PED)");
+    CHECK(!W[PLAYER].visible && W[PLAYER].frozen && !W[PLAYER].deleted, "your story character is hidden and kept, not deleted");
+    tap(VK_BACK); tap(VK_BACK); frames(3);
+    CHECK(selectRow("Restore Original Character"), "found Restore Original Character"); tap(VK_RETURN); frames(40);
+    CHECK(g_playerPed == PLAYER && W[PLAYER].visible && !W[PLAYER].frozen, "restored: back in your own character");
+    tap(VK_DOWN); frames(2); tap(VK_UP); frames(2);  // stay on the Peds page
+
+    printf("== story character spawn (perschar path)\n");
+    CHECK(open("Story Characters"), "opened Story Characters");
+    tap(VK_RETURN); frames(40);
+    CHECK(alive(0x8888), "Jason spawned through the persistent-character natives");
+
+    printf("== NPC inspector\n");
+    tap(VK_BACK); tap(VK_BACK); frames(3);
+    CHECK(open("NPC Inspector"), "opened NPC Inspector");
+    frames(70);
+    CHECK(selectRow("Next Ped"), "found Next Ped"); tap(VK_RETURN); frames(3);
+    shot("07_npc");
+    CHECK(selectRow("Give Weapons"), "found Give Weapons"); tap(VK_RETURN); frames(2);
+    { const Call* c = lastCall("_GIVE_WEAPON_COLLECTION_TO_PED"); CHECK(c && uint32_t(c->cells[2]) == joaat("LOADOUT_CHEAT_BASIC_WEAPONS") && uint32_t(c->cells[3]) == joaat("loadout"), "weapon set given with the cheat loadout hash"); }
+    CHECK(selectRow("Freeze"), "found Freeze"); tap(VK_RETURN); frames(2);
+    int frozenPeds = 0; for (auto& [id, e] : W) frozenPeds += e.kind == 0 && e.frozen && id != PLAYER;
+    CHECK(frozenPeds == 1, "exactly the selected ped frozen");
+    CHECK(selectRow("Clone"), "found Clone"); tap(VK_RETURN); frames(10);
+    CHECK(lastCall("<spawnPed>") != nullptr, "clone spawned through spawnPed");
+    CHECK(selectRow("Flee From You"), "found Flee"); tap(VK_RETURN); frames(2);
+    CHECK(lastCall("TASK_FLEE_PED") != nullptr, "TASK_FLEE_PED issued");
+    { const Call* c = lastCall("GET_SCREEN_COORD_FROM_WORLD_COORD"); CHECK(c != nullptr, "marker projected with GET_SCREEN_COORD_FROM_WORLD_COORD"); }
+
+    printf("== world, time\n");
+    tap(VK_BACK); frames(3);
+    CHECK(open("World"), "opened World");
+    CHECK(selectRow("Freeze Traffic & Peds"), "found Freeze Traffic & Peds");
+    tap(VK_RETURN); frames(70);  // Freeze Traffic & Peds on
+    int frozenAll = 0; for (auto& [id, e] : W) frozenAll += e.frozen && id != PLAYER && !e.deleted;
+    CHECK(frozenAll >= 6, "freeze traffic & peds froze %d entities", frozenAll);
+    tap(VK_RETURN); frames(3);
+    int still = 0; for (auto& [id, e] : W) still += e.frozen && id != PLAYER && !e.deleted;
+    CHECK(still == 0, "switching it off unfroze everything (%d still frozen)", still);
+    {   // Clear Area (50 m, Everything): ambient peds and vehicles go, story / script entities and you stay
+        uint64_t story = newEnt(0, someKit, 104.f, 199.f, 30.f, 0.f); W[story].mission = true; W[story].pop = 7;  // a story mission's ped
+        uint64_t far = newEnt(1, mkey("banshee"), 300.f, 200.f, 30.f, 0.f);
+        // Everything but the story ped, you, your vehicle and the far car: ambient ones and what Kerosene spawned
+        auto ambientOne = [&](uint64_t id, const Ent& e) { return id != PLAYER && id != g_playerVeh && id != far && id != story && !e.deleted; };
+        int ambient = 0; for (auto& [id, e] : W) ambient += ambientOne(id, e);
+        CHECK(selectRow("Clear Area"), "found Clear Area");
+        size_t notes = g_notes.size();
+        tap(VK_RETURN); frames(3);
+        int left = 0; for (auto& [id, e] : W) left += ambientOne(id, e);
+        CHECK(ambient > 0 && left == 0, "Clear Area removed the %d ambient entities within 50 m (%d left)", ambient, left);
+        CHECK(alive(story) && alive(PLAYER) && alive(far) && (!g_playerVeh || alive(g_playerVeh)), "kept the story ped, you, your vehicle and the car 200 m away");
+        CHECK(g_notes.size() > notes && g_notes.back().find("Cleared 50 m") == 0, "notified: %s", g_notes.size() > notes ? g_notes.back().c_str() : "(none)");
+        CHECK(lastCall("CLEAR_AREA") && int32_t(lastCall("CLEAR_AREA")->cells[3]) == 0x0B5C0583, "the game's CLEAR_AREA ran with its flags");
+    }
+    tap(VK_BACK); frames(3);
+    CHECK(open("Time & Weather"), "opened Time & Weather");
+    tap(VK_RIGHT); frames(10);  // preset 0.5x
+    CHECK(std::fabs(g_timeScale - 0.5f) < 1e-4, "slow motion preset 0.5x applied (%.2f)", g_timeScale);
+    int callsBefore = g_timeScaleCalls; frames(10);
+    CHECK(g_timeScaleCalls - callsBefore >= 9, "time scale held every frame while slowed");
+    tap(VK_LEFT); frames(3); callsBefore = g_timeScaleCalls; frames(30);
+    CHECK(std::fabs(g_timeScale - 1.f) < 1e-4 && g_timeScaleCalls == callsBefore, "back to 1.0 once, then left alone");
+
+    printf("== weather: set at once and kept (0.9.2)\n");
+    CHECK(selectRow("Weather"), "found the Weather list");
+    tap(VK_RIGHT); frames(3);
+    { const Call* c = lastCall("SET_WEATHER_TYPE");
+      CHECK(c && uint32_t(c->cells[0]) == joaat("am_highpressure_cool") && uint32_t(c->cells[1]) == 1 && uint32_t(c->cells[2]) == 1 && uint32_t(c->cells[5]) == 2,
+            "SET_WEATHER_TYPE(High Pressure, Cool) now + persistent + clouds (got 0x%08X %d %d flags %d)", c ? uint32_t(c->cells[0]) : 0,
+            c ? int(c->cells[1]) : -1, c ? int(c->cells[2]) : -1, c ? int(c->cells[5]) : -1); }
+    CHECK(g_wPrev == joaat("am_highpressure_cool") && g_wNext == g_wPrev, "the game shows it at once");
+    CHECK(selectRow("Keep This Weather"), "found Keep This Weather"); tap(VK_RETURN); frames(3);
+    CHECK(g_wFrozen, "Keep: the game's weather update stopped");
+    g_wNext = joaat("am_rain"); frames(45);
+    CHECK(g_wPrev == joaat("am_highpressure_cool") && g_wNext == g_wPrev, "a script's change put back within a second");
+    CHECK(selectRow("Rain"), "found Rain"); tap(VK_RIGHT); tap(VK_RIGHT); frames(2);
+    CHECK(g_tcMod == joaat("w_mod_precip_100_drizzle"), "Rain Drizzle: the game's drizzle module as the timecycle modifier");
+    g_tcIdx = 7; frames(150);
+    CHECK(g_tcMod == joaat("w_mod_precip_100_drizzle") && g_tcIdx == int(g_tcMod % 200), "a script's timecycle change: our module put back");
+    CHECK(selectRow("Snow"), "found Snow"); tap(VK_RIGHT); tap(VK_RIGHT); frames(2);
+    CHECK(g_wNext == joaat("am_drizzle") && g_tcMod == joaat("w_mod_misc_hail"), "Snow Light: drizzle with the hail module (Rain gives way)");
+    CHECK(selectRow("Snow Day"), "found Snow Day"); tap(VK_RETURN); frames(2);
+    CHECK(g_wNext == joaat("am_heavyrain") && g_tcMod == joaat("w_mod_misc_hail"), "Snow Day: heavy rain with the hail module");
+    tap(VK_UP); frames(1); CHECK(true, "back on Snow (the row above Snow Day)"); tap(VK_LEFT); tap(VK_LEFT); tap(VK_LEFT); tap(VK_LEFT); frames(2);
+    CHECK(g_tcMod == 0 && g_wNext == joaat("am_highpressure_cool"), "Snow Off: the module cleared, the weather from before back (tc 0x%08X, weather 0x%08X)", g_tcMod, g_wNext);
+    CHECK(open("More Weather Types") && open("Classic") && selectRow("Sandstorm"), "found Classic > Sandstorm");
+    tap(VK_RETURN); frames(3);
+    CHECK(g_wNext == joaat("sandstorm"), "Sandstorm set from the submenu");
+    tap(VK_BACK); tap(VK_BACK); frames(3);
+    CHECK(selectRow("Back to Normal Weather"), "found Back to Normal Weather"); tap(VK_RETURN); frames(3);
+    CHECK(!g_wFrozen && lastCall("CLEAR_WEATHER_TYPE_PERSIST") && g_wRain < 0.f && g_tcMod == 0, "back to normal: unfrozen, persistence cleared, rain and timecycle handed back");
+
+    printf("== animations and wardrobe\n");
+    tap(VK_BACK); frames(3);
+    CHECK(open("Animations"), "opened Animations");
+    CHECK(open("Dance"), "opened the Dance group");
+    CHECK(selectRow("Stop Animation"), "found Stop Animation"); tap(VK_DOWN); tap(VK_DOWN); tap(VK_RETURN); frames(2);
+    { const Call* c = lastCall("TASK_START_SCENARIO_IN_PLACE_HASH"); CHECK(c && uint32_t(c->cells[2]) != 0 && int32_t(c->cells[3]) == -1, "a dance scenario started on you (looping)"); }
+    tap(VK_BACK); tap(VK_BACK); frames(3);
+    CHECK(open("Wardrobe"), "opened Wardrobe");
+    frames(3);
+    { size_t n = g_notes.size(); CHECK(selectRow("Take Off Everything"), "found Take Off Everything"); tap(VK_RETURN); frames(5);
+      CHECK(notedSince("Take Off Everything: needs game build 1.0.2.1", n), "Take Off Everything (issue #13) says why it can't run here (no game code in the simulator), nothing posted");
+      CHECK(selectRow("Put Clothes Back"), "found Put Clothes Back"); }
+    {   // Stay Undressed: the toggle strips at once, then takes back whatever the game puts on again
+        auto J = [](std::initializer_list<const char*> l) { std::vector<uint32_t> v; for (const char* n : l) v.push_back(joaat(n)); return v; };
+        size_t n = g_notes.size();
+        CHECK(selectRow("Stay Undressed"), "found Stay Undressed"); tap(VK_RETURN); frames(5);
+        CHECK(notedSince("Stay Undressed: needs game build 1.0.2.1", n), "Stay Undressed says why it can't run here when the game's clothing code isn't there");
+        metaped::simOn = true;
+        metaped::simLook = J({"heads", "hair", "basetops", "basebottoms", "undies", "tshirts", "pants", "shoes", "hats"});
+        metaped::simRemoves = 0;
+        n = g_notes.size();
+        CHECK(selectRow("Stay Undressed"), "found Stay Undressed again"); tap(VK_RETURN); frames(400);
+        CHECK(notedSince("Stay Undressed on", n) && metaped::simRemoves >= 1, "turned on: stripped at once (%d removals)", metaped::simRemoves);
+        CHECK(metaped::simLook == J({"heads", "hair", "basetops", "basebottoms"}), "left the body layers, head and hair: the underwear came off too (%s)", metaped::list(metaped::simLook).c_str());
+        const int quiet = metaped::simRemoves;
+        frames(300);
+        CHECK(metaped::simRemoves == quiet, "nothing worn: no removals while it's quiet (%d)", metaped::simRemoves - quiet);
+        for (const char* c : {"undies", "tshirts", "pants", "hats"}) metaped::simLook.push_back(joaat(c));  // a safe house dresses you
+        frames(60);
+        CHECK(metaped::simRemoves == quiet + 1 && metaped::simLook == J({"heads", "hair", "basetops", "basebottoms"}),
+              "the game dressed the character again: taken off within a second (%s)", metaped::list(metaped::simLook).c_str());
+        metaped::simLook.push_back(joaat("jackets"));
+        frames(60);
+        CHECK(metaped::simRemoves == quiet + 2 && !std::count(metaped::simLook.begin(), metaped::simLook.end(), joaat("jackets")), "and again for the next piece");
+        n = g_notes.size();
+        CHECK(selectRow("Put Clothes Back"), "found Put Clothes Back"); tap(VK_RETURN); frames(60);
+        CHECK(notedSince("Stay Undressed off", n), "Put Clothes Back switches Stay Undressed off");
+        metaped::simLook.push_back(joaat("tshirts"));
+        const int off = metaped::simRemoves;
+        frames(120);
+        CHECK(metaped::simRemoves == off && std::count(metaped::simLook.begin(), metaped::simLook.end(), joaat("tshirts")), "off: clothes stay on");
+        metaped::simOn = false;
+    }
+    {   // 0.9.2: nothing is respawned for a wardrobe change (the respawn put the player in the chapter 2 safe house, and
+        // could bring a default outfit). What comes off is taken off in place (MetaPed); what goes on is put on by the
+        // game's own dressing from the wardrobe (metaped::dress), in place.
+        auto J = [](std::initializer_list<const char*> l) { std::vector<uint32_t> v; for (const char* n : l) v.push_back(joaat(n)); return v; };
+        auto has = [](const char* c) { return (int)std::count(metaped::simLook.begin(), metaped::simLook.end(), joaat(c)); };
+        const uint32_t tee = simcat::pick("T-Shirts & Tops"), tee2 = simcat::pick("T-Shirts & Tops", 1), pants = simcat::pick("Pants"),
+                       hat = simcat::pick("Hats & Caps"), shorts = simcat::pick("Shorts");
+        CHECK(tee && tee2 && pants && hat && shorts, "picked catalog pieces: tee %08X, tee %08X, pants %08X, hat %08X, shorts %08X", tee, tee2, pants, hat, shorts);
+        // the shorts are in a MetaPed category their wardrobe category doesn't list (as Lucia's bike shorts were)
+        g_pieceCat = {{tee, joaat("tshirts")}, {tee2, joaat("alttshirts")}, {pants, joaat("pants")}, {hat, joaat("hats")}, {shorts, joaat("skirts")}};
+        g_inv.clear();
+        invAdd(1, 0, 0x1u, false);              // root
+        invAdd(2, 1, 0x4F31C2D3u, false);       // character
+        invAdd(3, 2, 0x350BCC77u, false);       // wardrobe
+        invAdd(4, 3, 0x28B9713Fu, true);        // the body (Male)
+        invAdd(5, 3, tee, true); invAdd(6, 3, pants, true); invAdd(7, 3, hat, true); invAdd(8, 3, tee2, false);
+        const uint64_t you = g_playerPed;
+        { Ent e; e.kind = 0; e.model = mkey("cs_jason_test"); e.x = 10; e.y = 20; e.z = 5; W[0x8888] = e; g_pedOk.insert(e.model); }  // Jason, you
+        g_playerPed = 0x8888;
+        metaped::simOn = true;
+        metaped::simLook = J({"heads", "hair", "tshirts", "pants", "hats"});
+        metaped::simDefs = {0, 0, tee, pants, hat};
+        int dresses = 0;
+        metaped::simDress = [&](const std::vector<uint32_t>& items) {  // the game's dressing: the look is replaced by these pieces
+            ++dresses;
+            for (size_t i = metaped::simLook.size(); i-- > 0;)
+                if (metaped::simDefs[i]) { metaped::simLook.erase(metaped::simLook.begin() + i); metaped::simDefs.erase(metaped::simDefs.begin() + i); }
+            for (uint32_t it : items) if (g_pieceCat.count(it)) { metaped::simLook.push_back(g_pieceCat[it]); metaped::simDefs.push_back(it); }
+        };
+        const int despawns = countCalls("_FORCE_DESPAWN_PERSCHAR"), removes0 = metaped::simRemoves;
+        size_t n = g_notes.size();
+        wardrobe::testRemove(hat); frames(400);
+        CHECK(!has("hats") && has("tshirts") == 1 && has("pants") == 1 && !g_inv[7].worn && metaped::simRemoves == removes0 + 1 && dresses == 0,
+              "hat off: just the hat, in place (%s), off in the wardrobe", metaped::list(metaped::simLook).c_str());
+        CHECK(notedSince("took off", n), "and it says so");
+        n = g_notes.size();
+        wardrobe::testWear(tee2); frames(600);
+        CHECK(g_inv[8].worn && !g_inv[5].worn && has("alttshirts") == 1 && !has("tshirts") && has("pants") == 1 && dresses == 1,
+              "another T-shirt: the old one off in place, the new one put on by the game's dressing (%s)", metaped::list(metaped::simLook).c_str());
+        CHECK(notedSince("Jason:", n) && !notedSince("couldn't", n), "the T-shirt change reports success");
+        wardrobe::testWear(hat); frames(600);
+        CHECK(has("hats") == 1 && has("alttshirts") == 1 && has("pants") == 1 && dresses == 2, "the hat back on, nothing else touched (%s)", metaped::list(metaped::simLook).c_str());
+        wardrobe::testRemove(tee2); frames(400);
+        CHECK(!has("alttshirts") && has("pants") == 1 && has("hats") == 1, "that T-shirt off in place, the rest stays (%s)", metaped::list(metaped::simLook).c_str());
+        invAdd(9, 3, shorts, true); metaped::simLook.push_back(joaat("skirts")); metaped::simDefs.push_back(shorts);
+        n = g_notes.size();
+        wardrobe::testRemove(shorts); frames(600);
+        CHECK(!has("skirts") && has("pants") == 1 && has("hats") == 1 && !g_inv[9].worn && notedSince("took off", n),
+              "a piece not found by its category: the clothes off and the wardrobe put back on, without it (%s)", metaped::list(metaped::simLook).c_str());
+        CHECK(countCalls("_FORCE_DESPAWN_PERSCHAR") == despawns && g_playerPed == 0x8888 && std::fabs(W[0x8888].x - 10.f) < 0.1f,
+              "no respawn in any of it: still you, where you were");
+        {   // a one-piece (coveralls; for Lucia a dress) replaces what covers the same places (the pants), not only
+            // another one-piece; the hat stays
+            const uint32_t dress = simcat::pick("Coveralls & Unitards");
+            g_pieceCat[dress] = joaat("costume");
+            invAdd(10, 3, dress, false);
+            wardrobe::testWear(dress); frames(600);
+            CHECK(dress && has("costume") == 1 && !has("pants") && has("hats") == 1 && !g_inv[6].worn && g_inv[10].worn,
+                  "coveralls: on, the pants off (they share the legs), the hat stays (%s)", metaped::list(metaped::simLook).c_str());
+            wardrobe::testWear(pants); frames(600);
+            CHECK(has("pants") == 1 && !has("costume") && !g_inv[10].worn, "pants over coveralls: the coveralls come off (%s)", metaped::list(metaped::simLook).c_str());
+        }
+        {   // hair, colour, makeup, tattoos: the game keeps them, so taking one off is refused before the wardrobe changes
+            const uint32_t hairdo = simcat::pick("Hairstyles");
+            invAdd(11, 3, hairdo, true);
+            const size_t m = g_notes.size();
+            wardrobe::testRemove(hairdo); frames(60);
+            CHECK(hairdo && g_inv[11].worn && notedSince("stays on", m), "taking a hairstyle off: refused with a reason, still worn in the wardrobe");
+        }
+        {   // 0.10.0: a piece the game won't add to the wardrobe goes on Jason's live look instead (in game the give reports
+            // done and the piece never arrives); the next pick of it doesn't wait for the give again
+            const uint32_t shirt = simcat::pick("Shirts");
+            g_pieceCat[shirt] = joaat("shirts");
+            const size_t m = g_notes.size();
+            const double t0 = g_simTime;
+            wardrobe::testWear(shirt); frames(900);
+            int worn = 0; for (auto& c : g_calls) worn += c.t >= t0 && c.name == "_0x33E80177B03DA5B6" && !c.cells.empty() && c.cells[0] == 0x8888 && uint32_t(c.cells[2]) == shirt;
+            CHECK(shirt && worn == 1 && has("shirts") == 1 && loggedSince("putting it on the live look", t0) == 1 && notedSince("Jason", m),
+                  "an unowned shirt the game won't add: on Jason's live look anyway (%s)", metaped::list(metaped::simLook).c_str());
+            const double t1 = g_simTime;
+            metaped::removeItem(Ped{}, shirt, nullptr); frames(5);
+            wardrobe::testWear(shirt); frames(600);
+            CHECK(loggedSince("wardrobe: give ", t1) == 0 && has("shirts") == 1, "picked again: straight onto the live look, no second wait for the wardrobe");
+            // 0.10.0: a saved outfit keeps that live-look shirt, and wearing the outfit puts it back once it's gone
+            const std::string saved = wardrobe::testStoryOutfit();
+            char tok[24]; snprintf(tok, sizeof tok, "live:%08X", shirt);
+            CHECK(saved.find(tok) != std::string::npos, "Save Current As Outfit keeps the live-look shirt (%s)", saved.c_str());
+            metaped::removeItem(Ped{}, shirt, nullptr); frames(5);
+            const size_t m2 = g_notes.size();
+            wardrobe::testApplyStoryList(saved); frames(1200);
+            CHECK(has("shirts") == 1 && notedSince("the test outfit", m2), "wearing that outfit puts the shirt back on the live look (%s)", metaped::list(metaped::simLook).c_str());
+        }
+        n = g_notes.size();
+        auto keep = metaped::simDress;
+        metaped::simDress = [&](const std::vector<uint32_t>&) { ++dresses; };  // a dressing that shows nothing
+        wardrobe::testWear(tee); frames(900);
+        CHECK(notedSince("couldn't be shown", n) && g_inv[5].worn && countCalls("_FORCE_DESPAWN_PERSCHAR") == despawns,
+              "when the game's dressing shows nothing: saved in the wardrobe, you're told, still no respawn");
+        metaped::simDress = keep;
+        g_playerPed = you;
+        W[0x8888].deleted = true;
+        n = g_notes.size();
+        wardrobe::testWear(hat); frames(600);
+        CHECK(notedSince("worn the next time", n), "Jason not in the world: saved in the wardrobe, nobody else dressed");
+        metaped::simDress = nullptr;
+        g_inv.clear(); metaped::simOn = false; metaped::simLook.clear(); metaped::simDefs.clear();
+    }
+    {   // issue #13: what Take Off Everything sends for removal (metaped::plan), by the game's category names
+        auto J = [](std::initializer_list<const char*> l) { std::vector<uint32_t> v; for (const char* n : l) v.push_back(joaat(n)); return v; };
+        auto same = [](std::vector<uint32_t> a, std::vector<uint32_t> b) { std::sort(a.begin(), a.end()); std::sort(b.begin(), b.end()); return a == b; };
+        const auto lucia = J({"heads", "eyes", "teeth", "eyelashes", "hair", "hairstrands", "basetops", "basebottoms", "undies", "bras",
+                              "tshirts", "pants", "shoes", "necklaces", "shades", "proxytshirts", "fingernails"});
+        const metaped::StripResult r = metaped::plan(lucia);
+        CHECK(r.base && same(r.requested, J({"undies", "bras", "tshirts", "pants", "shoes", "necklaces", "shades", "proxytshirts"})) && r.leftOn.empty(),
+              "Lucia: clothes, underwear and accessories go (%s); body layers, head, hair, eyes, teeth and nails stay", metaped::list(r.requested).c_str());
+        const metaped::StripResult b = metaped::plan(J({"heads", "hair", "shirts", "pants", "hats", "watches", "beard"}));
+        CHECK(!b.base && same(b.requested, J({"hats", "watches"})) && same(b.leftOn, J({"shirts", "pants"})),
+              "a model with no body layers: only its accessories (%s), its clothes stay on (%s)", metaped::list(b.requested).c_str(), metaped::list(b.leftOn).c_str());
+        const metaped::StripResult jas = metaped::plan(J({"heads", "hair", "tshirts", "pants", "shoes", "hats"}), true);  // Jason: no body layers listed
+        CHECK(!jas.base && jas.bodyAssumed && same(jas.requested, J({"tshirts", "pants", "shoes", "hats"})) && jas.leftOn.empty(),
+              "a story character with no body layers listed (Jason in game) is stripped anyway (%s)", metaped::list(jas.requested).c_str());
+        CHECK(metaped::plan(J({"basetops", "basebottoms", "heads", "hair"})).requested.empty(), "nothing but the body: nothing to take off");
+        CHECK(metaped::plan(J({"basetops", "basebottoms", "undies", "bras"})).requested.size() == 2, "underwear on a body: it comes off");
+        CHECK(metaped::name(joaat("tshirts")) == "tshirts" && metaped::name(joaat("basetops")) == "basetops", "category names for the log and lab mped");
+    }
+    CHECK(open("Clothing"), "opened Clothing (categories from the item catalog)");
+    shot("12_wardrobe");
+    tap(VK_BACK); tap(VK_BACK); frames(3);
+    CHECK(open("Time & Weather"), "back to Time & Weather");
+
+    printf("== freecam: candidate check and fallback chain\n");
+    tap(VK_BACK); frames(3);
+    CHECK(open("Creator & Freecam"), "opened Creator & Freecam");
+    CHECK(selectRow("Detached Freecam"), "found Detached Freecam"); tap(VK_RETURN); frames(60);
+    CHECK(g_renderScript, "a script camera renders (first type refused, second accepted)");
+    tap(VK_F7); frames(15);
+    float x0 = g_camPos[0], y0 = g_camPos[1];
+    hold('W', 1.0);
+    float moved = std::hypot(g_camPos[0] - x0, g_camPos[1] - y0);
+    CHECK(moved > 5.f && moved < 15.f, "W flies the camera ~10 m/s (moved %.1f m in 1 s)", moved);
+    CHECK(g_block & VH_BLOCK_KEYBOARD, "keyboard kept from the game while flying");
+    CHECK(W[PLAYER].frozen, "character frozen while detached");
+    g_camYaw += 40.f; frames(2);
+    shot("08_freecam_hud");
+    tap(VK_F7); frames(10);
+    CHECK(selectRow("Detached Freecam"), "found Detached Freecam"); tap(VK_RETURN); frames(5);
+    CHECK(!g_renderScript && !W[PLAYER].frozen, "freecam off: gameplay camera back, character unfrozen");
+
+    printf("== ghost observer hotkey\n");
+    tap(VK_F7); frames(10);
+    tap(VK_F9); frames(40);
+    CHECK(!W[PLAYER].visible && W[PLAYER].frozen && g_renderScript, "F9: invisible + frozen + freecam");
+    CHECK(countCalls("SET_EVERYONE_IGNORE_PLAYER") > 0 && countCalls("SET_POLICE_IGNORE_PLAYER") > 0, "F9: everyone and police ignore you");
+    tap(VK_F9); frames(10);
+    CHECK(W[PLAYER].visible && !W[PLAYER].frozen && !g_renderScript, "F9 again: everything restored");
+
+    printf("== bookmarks with typed names\n");
+    tap(VK_F7); frames(10);
+    CHECK(open("Saved Locations"), "opened Saved Locations");
+    selectRow("Save Current Location"); tap(VK_RETURN); frames(2);  // the first row is Locations (0.8.0)
+    for (int i = 0; i < 8; ++i) tap(VK_BACK);  // clear the default name
+    type("beach shot"); tap(VK_RETURN); frames(5);
+    shot("09_bookmarks");
+    FILE* bf = fopen((g_root + "mods/Kerosene/bookmarks.txt").c_str(), "r"); bool saved = false;
+    if (bf) { while (fgets(buf, sizeof buf, bf)) { float x, y, z; if (sscanf(buf, "beach shot|%f|%f|%f", &x, &y, &z) == 3)
+        saved = std::fabs(x - playerPos().x) < 0.01f && std::fabs(y - playerPos().y) < 0.01f && std::fabs(z - playerPos().z) < 0.01f; } fclose(bf); }
+    CHECK(saved, "bookmark \"beach shot\" written with its coordinates");
+    float bx = playerPos().x, by = playerPos().y;
+    playerPos().x = 0; playerPos().y = 0;
+    CHECK(open("beach shot"), "opened the bookmark");
+    tap(VK_RETURN); frames(60);  // held there until its collision is in (0.9.2)
+    CHECK(std::fabs(playerPos().x - bx) < 0.01f && std::fabs(playerPos().y - by) < 0.01f && !playerPos().frozen, "teleported back to the bookmark (with the vehicle)");
+    tap(VK_BACK); frames(2);
+    CHECK(selectRow("Teleport to Waypoint"), "found Teleport to Waypoint"); tap(VK_RETURN); frames(90);
+    // In the car: its origin goes 1.3 m above the ground (the model's base height, 1 m when the game won't say, + 0.3).
+    CHECK(std::fabs(playerPos().x - 500.f) < 0.01f && std::fabs(playerPos().z - 13.3f) < 0.05f && !playerPos().frozen,
+          "waypoint: put on the ground once it loaded, car and all (z %.1f)", playerPos().z);
+
+    printf("== mission fail needs a second press\n");
+    tap(VK_BACK); tap(VK_BACK); frames(3);
+    CHECK(open("Mission"), "opened Mission");
+    int hb = countCalls("SET_ENTITY_HEALTH"); tap(VK_RETURN); frames(2);
+    CHECK(countCalls("SET_ENTITY_HEALTH") == hb, "first press only arms it");
+    tap(VK_RETURN); frames(2);
+    { const Call* c = lastCall("SET_ENTITY_HEALTH"); CHECK(c && c->cells[2] == 0, "second press: health 0 (wasted)"); }
+
+    printf("== clean recording mode\n");
+    tap(VK_BACK); frames(3); tap(VK_F7); frames(20);
+    tap(VK_F8); frames(2);
+    size_t notes = g_notes.size();
+    CHECK(drawsThisFrame() == 0, "F8 with the menu closed: nothing drawn");
+    tap(VK_F7); frames(20);
+    CHECK(drawsThisFrame() > 50, "opening the menu still shows it");
+    tap(VK_F7); frames(20); tap(VK_F8); frames(2);
+    CHECK(g_notes.size() == notes + 1, "notifications suppressed while clean, back after");
+
+    printf("== settings persisted\n");
+    tap(VK_F7); frames(5);
+    CHECK(open("Menu Settings"), "opened Menu Settings");
+    CHECK(selectRow("Accent Color"), "found Accent Color"); tap(VK_RIGHT); frames(2);
+    // The 2026 holiday edition starts in the Christmas theme, so one step right is the theme after it.
+    FILE* sf = fopen((g_root + "mods/Kerosene/settings.ini").c_str(), "r"); int acc = -1;
+    if (sf) { while (fgets(buf, sizeof buf, sf)) if (strncmp(buf, "accent=", 7) == 0) acc = atoi(buf + 7); fclose(sf); }
+    CHECK(acc == (ui::kChristmasAccent + 1) % ui::themeCount(), "settings.ini has the accent one step after Christmas (%d)", acc);
+    CHECK(open("Diagnostics"), "opened Diagnostics");
+    shot("10_diagnostics");
+
+    printf("== vehicle placement probe (lab vplace)\n");
+    { std::string r = vehicles::placementProbe("cheetah2"); printf("    %s\n", r.c_str());
+      CHECK(r.find("spot (") != std::string::npos && countCalls("GET_CLOSEST_VEHICLE_NODE_WITH_HEADING") > 0 && countCalls("GET_MODEL_DIMENSIONS") > 0,
+            "placement probe: dimensions asked, road node asked, a clear spot found"); }
+
+
+    printf("== issue #10: bodyguards never turn on you\n");
+    {
+        g_playerVeh = 0; g_playerPed = PLAYER;
+        Ent& me = W[PLAYER]; me.x = 100.f; me.y = 200.f; me.z = 30.f; me.h = 0.f;  // facing +y
+        for (const char* m : {"s_m_x_aa_privatesecurityhighend_00", "s_m_x_aa_privatesecurityhigh_00"}) g_pedOk.insert(mkey(m));
+        const uint64_t firstNew = g_nextId;
+        bodyguards::spawnSquad(3); frames(60);
+        std::vector<uint64_t> guards; for (auto& [id, e] : W) if (id >= firstNew && e.kind == 0 && !e.deleted) guards.push_back(id);
+        CHECK(guards.size() == 3, "three bodyguards hired (%zu)", guards.size());
+        if (guards.size() == 3) {
+            const uint64_t g1 = guards[0], g2 = guards[1], g3 = guards[2];
+            auto attr = [&](uint64_t ped, int id) { int v = -1; for (auto& k : g_calls) if (k.name == "SET_PED_COMBAT_ATTRIBUTES" && k.cells[0] == ped && int(k.cells[2]) == id) v = int(k.cells[3]); return v; };
+            CHECK(attr(g1, 113) == 1 && attr(g1, 13) == 0 && attr(g1, 22) == 0,
+                  "combat settings: friendly blocking on (113 = %d), arrest off (13 = %d), execute off (22 = %d)", attr(g1, 113), attr(g1, 13), attr(g1, 22));
+            auto lastTask = [&](uint64_t ped, double since) -> const Call* { const Call* r = nullptr; for (auto& k : g_calls) if (k.t >= since && !k.cells.empty() && k.cells[0] == ped && (k.name == "TASK_COMBAT_PED" || k.name == "TASK_FOLLOW_TO_OFFSET_OF_ENTITY" || k.name == "CLEAR_PED_TASKS_IMMEDIATELY")) r = &k; return r; };
+            auto logged = [&](const char* what, double since) { int n = 0; for (size_t i = 0; i < g_logs.size(); ++i) n += g_logT[i] >= since && g_logs[i].find(what) != std::string::npos; return n; };
+            CHECK(g_rel[g1] == joaat("PLAYER"), "a guard is on your side (relationship group PLAYER)");
+            CHECK(g_law.count(g1) && g_law[g1] == 0 && g_relHome[g1] == joaat("PLAYER") && g_shield[g1] == joaat("PLAYER"),
+                  "police stuff stripped: law flags 0, home group PLAYER (not COP), your side can't hurt it");
+            {   // you punch, shoot or run into a guard: nothing to answer, nobody turns
+                double th = g_simTime; hit(g3, PLAYER); frames(40);
+                int turned = 0; for (uint64_t g : guards) turned += g_combat.count({g, PLAYER});
+                CHECK(turned == 0 && !g_hurtBy.count(g3), "you hit a guard: it isn't hurt, and no guard turns on you (%d did)", turned);
+                (void)th; }
+            {   // the game puts a guard back in its model's own group and law role: put right within 2 s
+                g_rel[g2] = joaat("COP"); g_law[g2] = 0x113; frames(150);
+                CHECK(g_rel[g2] == joaat("PLAYER") && g_law[g2] == 0, "a guard the game moved back to COP with its law flags is ours again within 2.5 s");
+            }
+            {   // a police model's law response: it goes after you (you shot a cop), not as "combat", and misses
+                double tl = g_simTime; g_lawTarget[g2] = PLAYER; frames(20);
+                CHECK(logged("turned on you", tl) == 0, "a guard whose target reads as you but isn't firing is left alone (a follower's leader)");
+                g_shooting.insert(g2); frames(20);
+                int forgot = 0; for (auto& k : g_calls) forgot += k.t >= tl && k.name == "_REMOVE_TARGET" && k.cells[0] == g2 && k.cells[2] == PLAYER;
+                CHECK(!g_lawTarget.count(g2) && forgot > 0 && logged("after you 1", tl) == 1,
+                      "a SWAT guard the law sends after you, firing, is taken off you within a quarter second, and forgets you");
+                // firing while facing you, at nobody we gave it
+                tl = g_simTime; g_facing.insert({g3, PLAYER});
+                for (int i = 0; i < 40 && logged("firing at you 1", tl) == 0; ++i) { g_shooting.insert(g3); frame(); }  // it keeps firing
+                g_shooting.erase(g3); g_facing.erase({g3, PLAYER}); frames(2);
+                CHECK(logged("firing at you 1", tl) == 1, "a guard firing your way at nobody of ours is taken off you");
+            }
+
+            // The game turns a guard on you (a police / guard model and a wanted level, your friendly fire, ...).
+            double t0 = g_simTime;
+            g_combat.insert({g1, PLAYER}); frames(40);
+            CHECK(!g_combat.count({g1, PLAYER}) && countCalls("CLEAR_PED_TASKS_IMMEDIATELY", t0) > 0 && logged("turned on you", t0) == 1,
+                  "a guard fighting you is taken off you within half a second, and the log says so");
+            { const Call* c = lastTask(g1, t0); CHECK(c && c->name == "TASK_FOLLOW_TO_OFFSET_OF_ENTITY", "then it follows you again (%s)", c ? c->name.c_str() : "nothing"); }
+            t0 = g_simTime;
+            g_combat.insert({g1, PLAYER}); frames(2); g_combat.erase({g1, PLAYER}); frames(40);
+            CHECK(logged("turned on you", t0) == 0, "one odd reading of \"fighting you\" does nothing");
+            // ... and keeps doing it: three times in 30 s and it's sent away.
+            t0 = g_simTime;
+            for (int i = 0; i < 2; ++i) { g_combat.insert({g1, PLAYER}); frames(40); }
+            CHECK(!alive(g1), "a guard that keeps turning on you (3 times in 30 s) is sent away");
+            CHECK(!g_notes.empty() && g_notes.back().find("kept turning on you") != std::string::npos, "notified: %s", g_notes.empty() ? "-" : g_notes.back().c_str());
+
+            // Your partner (your side) shooting at someone is not a foe; a stranger shooting is.
+            const uint64_t partner = newEnt(0, mkey("s_m_x_aa_privatesecurityhigh_00"), 103.f, 205.f, 30.f, 0.f);
+            g_rel[partner] = joaat("PLAYER"); g_shooting.insert(partner);
+            t0 = g_simTime; frames(40);
+            int atPartner = 0; for (auto& k : g_calls) atPartner += k.t >= t0 && k.name == "TASK_COMBAT_PED" && k.cells[2] == partner;
+            CHECK(atPartner == 0, "someone on your side shooting is never a foe (%d combat tasks at them)", atPartner);
+            g_shooting.erase(partner); W[partner].deleted = true;
+
+            const uint64_t foe = newEnt(0, mkey("s_m_x_aa_privatesecurityhigh_00"), 100.f, 215.f, 30.f, 0.f);  // 15 m ahead of you
+            g_shooting.insert(foe);
+            t0 = g_simTime; frames(30);
+            int atFoe = 0; for (auto& k : g_calls) atFoe += k.t >= t0 && k.name == "TASK_COMBAT_PED" && k.cells[2] == foe;
+            CHECK(atFoe >= 1, "a stranger shooting near you is fought (%d combat tasks)", atFoe);
+
+            // You stand between a guard and its target: it steps aside instead of shooting through you.
+            W[g2].x = 100.f; W[g2].y = 196.f;  // 4 m behind you, the foe 15 m ahead: you're in the line
+            t0 = g_simTime; frames(20);
+            { const Call* c = lastTask(g2, t0); float ox = c && c->name == "TASK_FOLLOW_TO_OFFSET_OF_ENTITY" ? fcell(c->cells[4]) : 0.f;
+              CHECK(c && c->name == "TASK_FOLLOW_TO_OFFSET_OF_ENTITY" && std::fabs(ox) >= 2.f,
+                    "a guard with you in its line of fire steps %.1f m aside", ox); }
+            t0 = g_simTime; frames(150);
+            { int again = 0; for (auto& k : g_calls) again += k.t >= t0 && k.name == "TASK_COMBAT_PED" && k.cells[0] == g2 && k.cells[2] == foe;
+              CHECK(again > 0, "and fights again from there"); }
+            W[g2].x = 98.6f; W[g2].y = 198.8f;  // back in its slot, out of the line
+
+            // A stray round while it fights the foe is not "turning": it steps aside, it isn't taken off.
+            frames(160);  // the step cooldowns pass
+            t0 = g_simTime;
+            g_hurtBy[PLAYER].insert(g3); frames(20);
+            CHECK(logged("turned on you", t0) == 0 && alive(g3), "a stray round from a guard shooting a foe isn't turning on you");
+            { const Call* c = lastTask(g3, t0); CHECK(c && c->name == "TASK_FOLLOW_TO_OFFSET_OF_ENTITY", "it steps out of your way (%s)", c ? c->name.c_str() : "nothing"); }
+            // With nobody to shoot, hurting you is turning on you.
+            g_shooting.erase(foe); W[foe].deleted = true; frames(40);
+            t0 = g_simTime;
+            g_hurtBy[PLAYER].insert(g3); frames(20);
+            CHECK(logged("turned on you", t0) == 1, "a guard that hurts you with nobody else around is put back on your side");
+            CHECK(alive(g2) && alive(g3), "the two loyal guards stay");
+
+            // A police model (made in COP, like the game's SWAT) is never hired: the game turns it on you when wanted.
+            g_copModel = mkey("s_m_x_aa_privatesecurityhighend_00");  // the model the next hire takes, made as police
+            const uint64_t before = g_nextId; size_t notes = g_notes.size();
+            bodyguards::spawnSquad(1); frames(60);
+            int kept = 0; for (auto& [id, e] : W) kept += id >= before && e.kind == 0 && !e.deleted;
+            bool told = false; for (size_t i = notes; i < g_notes.size(); ++i) told = told || g_notes[i].find("police can't be bodyguards") != std::string::npos;
+            CHECK(kept == 0 && told && logged("is a police model", 0) == 1, "a police model is made, recognised and removed, not hired (%d kept)", kept);
+            g_copModel = 0;
+        }
+    }
+
+    printf("== One wardrobe for any ped (issue #1): NPCs, spawned peds, a model you became\n");
+    {
+        auto J = [](std::initializer_list<const char*> l) { std::vector<uint32_t> v; for (const char* n : l) v.push_back(joaat(n)); return v; };
+        auto has = [](const char* c) { return (int)std::count(metaped::simLook.begin(), metaped::simLook.end(), joaat(c)); };
+        auto onPed = [](uint64_t item) { return (int)std::count(metaped::simDefs.begin(), metaped::simDefs.end(), item); };
+        auto calls = [](const char* name, uint64_t ped, double t, const Call** last = nullptr) {
+            int k = 0;
+            for (auto& c : g_calls) if (c.t >= t && c.name == name && !c.cells.empty() && c.cells[0] == ped) { ++k; if (last) *last = &c; }
+            return k; };
+        // a look: categories with the item in each (0: a body part)
+        auto dress = [](std::initializer_list<std::pair<const char*, uint32_t>> l) {
+            metaped::simLook.clear(); metaped::simDefs.clear();
+            for (auto& [c, it] : l) { metaped::simLook.push_back(joaat(c)); metaped::simDefs.push_back(it); } };
+        const uint32_t tee = simcat::pick("T-Shirts & Tops", 2), hat = simcat::pick("Hats & Caps", 1), shoes = simcat::pick("Shoes", 1),
+                       jacket = 0x5A5A0001u, jeans = 0x5A5A0002u, npcShoes = 0x5A5A0003u;  // the NPC's own pieces (not in the catalog)
+        g_pieceCat[tee] = joaat("alttshirts"); g_pieceCat[hat] = joaat("hats"); g_pieceCat[shoes] = joaat("shoes");
+        g_pieceCat[jacket] = joaat("jackets"); g_pieceCat[jeans] = joaat("pants"); g_pieceCat[npcShoes] = joaat("shoes");
+        metaped::simOn = true; metaped::simDress = nullptr; metaped::simRequests.clear(); metaped::simLoadRequests = 3; metaped::simNoKey.clear();
+
+        // the NPC Inspector's row is a working page, and the page's catalog counts don't ask the game per item
+        for (int i = 0; i < 4; ++i) tap(VK_BACK);
+        frames(3);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("NPC Inspector") && selectRow("Clothing", 80), "NPC Inspector > Clothing");
+        tap(VK_RETURN); frames(5);
+        { const bool w = selectRow("Wearing Now", 40), t = selectRow("Take Off Everything", 40), b = selectRow("Put Clothes Back", 40),
+                     o = selectRow("Outfits", 40);
+          CHECK(w && t && b && o, "it's the wardrobe page for that ped: Wearing Now (%d), Take Off Everything (%d), Put Clothes Back (%d), Outfits (%d)", w, t, b, o); }
+        { const double t = g_simTime; CHECK(selectRow("Clothing", 40), "Clothing"); tap(VK_RETURN); frames(5);
+          int male = 0; for (auto& c : g_calls) male += c.t >= t && c.name == "IS_PED_MALE";
+          CHECK(selectRow("T-Shirts & Tops", 80) && male <= 2, "its categories, with the ped's gender asked %d time(s), not once per catalog item", male); }
+        for (int i = 0; i < 5; ++i) tap(VK_BACK);
+        frames(3);
+
+        // an NPC in its own clothes: a piece on, its own top off first; Wearing Now lists its own pieces too
+        const uint64_t npc = newEnt(0, mkey("a_m_y_beach_01"), 15.f, 20.f, 5.f, 0.f);
+        Ped q; q.a = npc; q.b = 0xBEEF;
+        dress({{"heads", 0}, {"hair", 0}, {"basetops", 0}, {"basebottoms", 0}, {"tshirts", 0x5A5A0004u}, {"jackets", jacket}, {"pants", jeans}, {"shoes", npcShoes}});
+        g_pieceCat[0x5A5A0004u] = joaat("tshirts");
+        size_t n = g_notes.size(); double t = g_simTime;
+        wardrobe::testPedWear(q, tee); frames(400);
+        const Call* w = nullptr;
+        CHECK(onPed(tee) == 1 && !has("tshirts") && has("jackets") == 1 && has("pants") == 1 && has("basetops") == 1,
+              "a T-shirt on an NPC: its own top off, the rest and the body stay (%s)", metaped::list(metaped::simLook).c_str());
+        CHECK(metaped::simRequests[tee] >= 3 && calls("_0x33E80177B03DA5B6", npc, t, &w) == 1 && w && w->cells.size() == 5 && uint32_t(w->cells[2]) == tee &&
+              ((w->cells[3] >> 16) & 0xFF) == 0x0F && w->cells[4] == 1,
+              "loaded first (%d requests), then the game's equip command once: the key with every LOD, flag TRUE", metaped::simRequests[tee]);
+        CHECK(notedSince(": 247 Big Chug", n) && wardrobe::testPedState(q, 0) == 4 && wardrobe::testPedState(q, 1) == 1,
+              "it says so; the look before the change was saved (%d pieces), and the T-shirt is Kerosene's (%d)", wardrobe::testPedState(q, 0), wardrobe::testPedState(q, 1));
+        // one of its own pieces off: the jacket, by its item
+        t = g_simTime; n = g_notes.size();
+        wardrobe::testPedTakeOff(q, jacket); frames(300);
+        CHECK(!has("jackets") && onPed(jeans) == 1 && onPed(tee) == 1 && notedSince("took off", n) && loggedSince("by its item", t) == 1,
+              "its own jacket off by its item, nothing else (%s)", metaped::list(metaped::simLook).c_str());
+        // Take Off Everything, then Put Clothes Back: its own clothes again, Kerosene's T-shirt gone
+        wardrobe::testPedStrip(q); frames(400);
+        CHECK(!onPed(jeans) && !onPed(npcShoes) && !onPed(tee) && has("basetops") == 1 && has("heads") == 1, "Take Off Everything on the NPC (%s)", metaped::list(metaped::simLook).c_str());
+        n = g_notes.size();
+        wardrobe::testPedRestore(q); frames(600);
+        CHECK(onPed(jacket) == 1 && onPed(jeans) == 1 && onPed(npcShoes) == 1 && onPed(0x5A5A0004u) == 1 && !onPed(tee) && wardrobe::testPedState(q, 1) == 0 &&
+              notedSince("back in its own clothes", n), "Put Clothes Back: its own four pieces back on (with their own keys), Kerosene's T-shirt off (%s)", metaped::list(metaped::simLook).c_str());
+        // Stay Undressed on an NPC: clothes the game puts back come off again, without a job per frame
+        wardrobe::testPedKeep(q, true); frames(400);
+        const int removes = metaped::simRemoves;
+        metaped::simLook.push_back(joaat("pants")); metaped::simDefs.push_back(jeans);
+        frames(60);
+        CHECK(!onPed(jeans) && metaped::simRemoves == removes + 1, "Stay Undressed on the NPC: the pants the game put back came off within a second");
+        frames(120);
+        CHECK(metaped::simRemoves == removes + 1, "and nothing more while nothing comes back");
+        wardrobe::testPedKeep(q, false);
+        // outfits: saved as keys for the model, worn again on another ped of that model, loaded together
+        wardrobe::testPedRestore(q); frames(600);
+        CHECK(wardrobe::testPedSaveOutfit(q, 1), "outfit 1 saved for a_m_y_beach_01");
+        const uint64_t twin = newEnt(0, mkey("a_m_y_beach_01"), 17.f, 20.f, 5.f, 0.f);
+        Ped q2; q2.a = twin; q2.b = 0xBEEF;
+        dress({{"heads", 0}, {"basetops", 0}, {"basebottoms", 0}, {"shorts", 0x5A5A0005u}});
+        metaped::simRequests.clear(); t = g_simTime; n = g_notes.size();
+        wardrobe::testPedWearOutfit(q2, 1); frames(800);
+        CHECK(onPed(jacket) == 1 && onPed(jeans) == 1 && onPed(npcShoes) == 1 && !has("shorts") && calls("_0x33E80177B03DA5B6", twin, t) == 4 && notedSince("is wearing outfit 1", n),
+              "outfit 1 on the other beach ped: its shorts off, the four pieces on (%s)", metaped::list(metaped::simLook).c_str());
+        int maxAsks = 0; for (auto& [k, v] : metaped::simRequests) maxAsks = std::max(maxAsks, v);
+        CHECK(maxAsks <= 4, "the four pieces loaded together (at most %d requests each, not one piece after another)", maxAsks);
+        // Dress Like Me: your pieces on the NPC; a piece with no version for its body is reported
+        const uint64_t meWas = g_playerPed;
+        const uint64_t model = newEnt(0, mkey("a_f_y_beach_01"), 12.f, 20.f, 5.f, 0.f);
+        g_playerPed = model;  // you, as a model from Peds
+        dress({{"heads", 0}, {"basetops", 0}, {"basebottoms", 0}, {"hats", hat}, {"shoes", shoes}});
+        // (the simulator has one look for every ped: Dress Like Me copies from this look onto itself, which is enough to
+        // check the keys and the report)
+        metaped::simNoKey.insert(shoes); metaped::simGender = 0;  // the shoes have no version for the NPC's body
+        n = g_notes.size();
+        wardrobe::testDressLikeMe(q); frames(800);
+        CHECK(notedSince("don't fit this body", n) && onPed(hat) == 1, "Dress Like Me: the hat goes on, the shoes with no version for that body are reported");
+        metaped::simNoKey.clear(); metaped::simGender = 1;
+        g_playerPed = meWas;
+        // hair colours replace each other (the game adds a piece next to what's there), and on a ped's own hair Kerosene
+        // says colours need a catalog hairstyle; covering clothing never bares a ped with no body under it
+        const uint32_t col1 = simcat::pick("Hair Color"), col2 = simcat::pick("Hair Color", 1);
+        g_pieceCat[col1] = joaat("hairtint"); g_pieceCat[col2] = joaat("hairtint");
+        dress({{"heads", 0}, {"basetops", 0}, {"basebottoms", 0}, {"hair", 0x5A5A00AAu}});
+        n = g_notes.size();
+        wardrobe::testPedWear(q, col1); frames(400);
+        wardrobe::testPedWear(q, col2); frames(400);
+        CHECK(col1 && col2 && !onPed(col1) && onPed(col2) == 1 && onPed(0x5A5A00AAu) == 1,
+              "a second hair colour replaces the first, the hair stays (%s)", metaped::list(metaped::simLook).c_str());
+        CHECK(notedSince("colours only show on the catalog's hairstyles", n), "on the ped's own hair: told to put a catalog hairstyle on first");
+        dress({{"heads", 0}, {"alttshirts", 0x5A5A00BBu}, {"pants", 0x5A5A00CCu}});
+        wardrobe::testPedWear(q, tee); frames(400);
+        CHECK(onPed(tee) == 1 && onPed(0x5A5A00BBu) == 1, "no body under its clothes: a new top in the same place goes over its own, which stays (%s)",
+              metaped::list(metaped::simLook).c_str());
+        // a ped gone while its piece loads: nothing is put on anything
+        metaped::simLoadRequests = 1000;
+        const uint64_t gone = newEnt(0, mkey("a_f_y_beach_01"), 18.f, 20.f, 5.f, 0.f);
+        Ped g; g.a = gone; g.b = 0xBEEF;
+        t = g_simTime; n = g_notes.size();
+        wardrobe::testPedWear(g, shoes); frames(30); W[gone].deleted = true; frames(400);
+        CHECK(calls("_0x33E80177B03DA5B6", gone, t) == 0 && notedSince("is gone", n), "a ped gone while its piece loads: nothing put on, and it says so");
+        t = g_simTime; n = g_notes.size();
+        wardrobe::testPedWear(q, shoes); frames(800);
+        CHECK(calls("_0x33E80177B03DA5B6", npc, t) == 0 && notedSince("didn't load", n), "a piece that doesn't load: given up after 6 s, and it says so");
+        metaped::simLoadRequests = 3;
+        // state of peds that are gone is dropped, and a reused handle starts fresh
+        const int before = wardrobe::testPedState(q, 2);
+        W[npc].deleted = true; W[twin].deleted = true; W[model].deleted = true; frames(200);
+        CHECK(wardrobe::testPedState(q, 2) < before && wardrobe::testPedState(q, 0) == -1, "the gone peds' saved looks are dropped (%d -> %d)", before, wardrobe::testPedState(q, 2));
+        metaped::simOn = false;
+    }
+
+    printf("== Character Looks (pull request #26): a model's own looks, on any ped\n");
+    {
+        auto has = [](const char* c) { return (int)std::count(metaped::simLook.begin(), metaped::simLook.end(), joaat(c)); };
+        auto onPed = [](uint64_t item) { return (int)std::count(metaped::simDefs.begin(), metaped::simDefs.end(), item); };
+        auto dress = [](std::initializer_list<std::pair<const char*, uint32_t>> l) {
+            metaped::simLook.clear(); metaped::simDefs.clear();
+            for (auto& [c, it] : l) { metaped::simLook.push_back(joaat(c)); metaped::simDefs.push_back(it); } };
+        // the game's dressing of a whole look: the clothes replaced by the look's own (look N: a dress 0x7E00000N and shoes)
+        uint64_t dressed = 0;
+        looks::simDress = [&](const Ped& p, int i) {
+            dressed = p.a;
+            for (size_t k = metaped::simLook.size(); k-- > 0;)
+                if (metaped::simDefs[k]) { metaped::simLook.erase(metaped::simLook.begin() + k); metaped::simDefs.erase(metaped::simDefs.begin() + k); }
+            metaped::simLook.push_back(joaat("dress")); metaped::simDefs.push_back(0x7E000000u + uint32_t(i));
+            metaped::simLook.push_back(joaat("shoes")); metaped::simDefs.push_back(0x7E000100u + uint32_t(i));
+        };
+        metaped::simOn = true; metaped::simDress = nullptr; metaped::simRequests.clear(); metaped::simLoadRequests = 3; metaped::simNoKey.clear();
+        looks::simOn = true; looks::simLooks.clear(); looks::simLooks[mkey("cs_mandy")] = 3; looks::simLoadSeconds = 0.3; looks::simRefuseAsks = 0; looks::simRefusals = 0;
+        looks::simDresses = 0;
+        const uint32_t ownTop = 0x5A5A0101u, ownPants = 0x5A5A0102u;
+        g_pieceCat[ownTop] = joaat("tshirts"); g_pieceCat[ownPants] = joaat("pants");
+        const uint64_t mandy = newEnt(0, mkey("cs_mandy"), 21.f, 20.f, 5.f, 0.f);
+        Ped q; q.a = mandy; q.b = 0xBEEF;
+        dress({{"heads", 0}, {"basetops", 0}, {"basebottoms", 0}, {"tshirts", ownTop}, {"pants", ownPants}});
+        size_t n = g_notes.size();
+        wardrobe::testPedLook(q, 1); frames(400);
+        CHECK(looks::simDresses == 1 && dressed == mandy && onPed(0x7E000001u) == 1 && !onPed(ownTop) && !onPed(ownPants) && has("basetops") == 1 &&
+              notedSince("is in look 1", n), "look 1 (never picked at random) on an NPC: the whole look, its own clothes gone, it says so (%s)",
+              metaped::list(metaped::simLook).c_str());
+        CHECK(wardrobe::testPedLastLook(q) == 1 && wardrobe::testPedState(q, 0) == 2, "remembered as the look Kerosene put on (%d); its own look saved first (%d pieces)",
+              wardrobe::testPedLastLook(q), wardrobe::testPedState(q, 0));
+        // Stay Undressed is switched off by a look (or it would take the look off again)
+        wardrobe::testPedKeep(q, true); frames(400);
+        n = g_notes.size();
+        wardrobe::testPedLook(q, 2); frames(400);
+        const int removes = metaped::simRemoves;
+        frames(120);
+        CHECK(onPed(0x7E000002u) == 1 && metaped::simRemoves == removes && notedSince("is in look 2", n), "a look while it's kept undressed: the look stays on (%s)",
+              metaped::list(metaped::simLook).c_str());
+        // Put Clothes Back: its own clothes again, the look gone, nothing remembered
+        n = g_notes.size();
+        wardrobe::testPedRestore(q); frames(600);
+        CHECK(onPed(ownTop) == 1 && onPed(ownPants) == 1 && !onPed(0x7E000002u) && wardrobe::testPedLastLook(q) == -1 && notedSince("back in its own clothes", n),
+              "Put Clothes Back undoes a look: its own top and pants again (%s)", metaped::list(metaped::simLook).c_str());
+        // a look it doesn't have, a model with none, a ped gone while the look loads
+        int before = looks::simDresses;
+        n = g_notes.size();
+        wardrobe::testPedLook(q, 5); frames(200);
+        CHECK(looks::simDresses == before && notedSince("look 5 didn't go on: this model has looks 0 to 2", n), "look 5 of a model with 3: nothing put on, it says which there are");
+        const uint64_t beach = newEnt(0, mkey("a_m_y_beach_01"), 23.f, 20.f, 5.f, 0.f);
+        Ped b; b.a = beach; b.b = 0xBEEF;
+        n = g_notes.size();
+        wardrobe::testPedLook(b, 0); frames(200);
+        CHECK(looks::simDresses == before && notedSince("no looks of its own", n), "a model with no looks of its own: nothing put on, it says so");
+        looks::simLoadSeconds = 100;
+        const uint64_t gone = newEnt(0, mkey("cs_mandy"), 25.f, 20.f, 5.f, 0.f);
+        Ped g; g.a = gone; g.b = 0xBEEF;
+        n = g_notes.size();
+        wardrobe::testPedLook(g, 0); frames(30); W[gone].deleted = true; frames(400);
+        CHECK(looks::simDresses == before && notedSince("is gone", n), "a ped gone while its look loads: nothing put on anything, and it says so");
+        looks::simLoadSeconds = 0.3;
+        // what the PR's author met in game (2026-12-08): the first time a look's files come from disk, slowly...
+        dress({{"heads", 0}, {"basetops", 0}, {"basebottoms", 0}, {"tshirts", ownTop}});
+        looks::simLoadSeconds = 4.0; before = looks::simDresses; int calls0 = looks::simDressCalls; n = g_notes.size();
+        wardrobe::testPedLook(q, 0); frames(600);
+        CHECK(looks::simDresses == before + 1 && onPed(0x7E000000u) == 1 && notedSince("is in look 0", n) && looks::simDressCalls - calls0 <= 16,
+              "a look whose files take 4 s to come in still goes on the first time, tried every 0.25 s (%d calls), not given up after a few frames",
+              looks::simDressCalls - calls0);
+        // ...and asked for again every second while they aren't in: a first ask the game turns away is no failure
+        looks::simLoadSeconds = 0.3; looks::simRefuseAsks = 2; before = looks::simDresses; int asks0 = looks::simAsks; n = g_notes.size();
+        wardrobe::testPedLook(q, 1); frames(400);
+        CHECK(looks::simDresses == before + 1 && looks::simAsks - asks0 == 3 && onPed(0x7E000001u) == 1 && notedSince("is in look 1", n),
+              "the game turns the first two asks away: asked again a second apart, the third is taken and the look goes on (%d asks)", looks::simAsks - asks0);
+        // ...and a game that says not yet with the files in is asked again
+        looks::simRefusals = 3; before = looks::simDresses; n = g_notes.size();
+        wardrobe::testPedLook(q, 2); frames(400);
+        CHECK(looks::simDresses == before + 1 && onPed(0x7E000002u) == 1 && notedSince("is in look 2", n), "the game says not yet three times: asked again until it takes it");
+        // a game that never takes the request: given up after 3 asks in a row, nothing put on, the next look still works
+        looks::simRefuseAsks = 1000; before = looks::simDresses; asks0 = looks::simAsks; n = g_notes.size();
+        wardrobe::testPedLook(q, 0); frames(400);
+        CHECK(looks::simDresses == before && looks::simAsks - asks0 == 3 && notedSince("didn't go on: the game wouldn't load it", n),
+              "files the game won't load: 3 asks a second apart, then it says so (%d asks)", looks::simAsks - asks0);
+        looks::simRefuseAsks = 0; n = g_notes.size();
+        wardrobe::testPedLook(q, 0); frames(300);
+        CHECK(onPed(0x7E000000u) == 1 && notedSince("is in look 0", n), "and the next look still goes on (no switch-off for the session)");
+        // files that come in at once: one dress call, no waiting for the first try
+        { const int a0 = looks::simAsks, c0 = looks::simDressCalls;
+          looks::simLoadSeconds = 0;
+          wardrobe::testPedLook(q, 1); frames(300);
+          CHECK(onPed(0x7E000001u) == 1 && looks::simDressCalls - c0 == 1, "files in at once: on with one dress call, not after 0.75 s (%d ask, %d call)",
+                looks::simAsks - a0, looks::simDressCalls - c0);
+          looks::simLoadSeconds = 0.3; }
+
+        // the menu: NPC Inspector > Clothing > Character Looks, on the inspector's ped
+        npc::select(q);
+        for (int i = 0; i < 6; ++i) tap(VK_BACK);
+        frames(3);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("NPC Inspector") && open("Clothing") && selectRow("Character Looks", 60), "NPC Inspector > Clothing > Character Looks");
+        tap(VK_RETURN); frames(5);
+        { const bool l0 = selectRow("Look 0", 40), l2 = selectRow("Look 2", 40), next = selectRow("Next Look", 40), none = !selectRow("Look 3", 20);
+          CHECK(l0 && l2 && next && none, "the page lists the model's three looks and Next Look (Look 0 %d, Look 2 %d, Next Look %d, no Look 3 %d)", l0, l2, next, none); }
+        before = looks::simDresses; n = g_notes.size();
+        CHECK(selectRow("Look 2", 40), "Look 2"); tap(VK_RETURN); frames(400);
+        CHECK(looks::simDresses == before + 1 && dressed == mandy && onPed(0x7E000002u) == 1 && notedSince("is in look 2", n), "selected: look 2 goes on the inspector's ped");
+        n = g_notes.size();
+        CHECK(selectRow("Next Look", 40), "Next Look"); tap(VK_RETURN); frames(400);
+        CHECK(onPed(0x7E000000u) == 1 && wardrobe::testPedLastLook(q) == 0 && notedSince("is in look 0", n), "Next Look after the last one: look 0 again");
+        for (int i = 0; i < 6; ++i) tap(VK_BACK);
+        frames(3);
+
+        // become Mandy in Peds: the model changer says she has looks, and the Wardrobe's page dresses you
+        for (auto& m : models::list(models::PEDS)) if (m.name == "cs_mandy") m.state = 1;
+        g_pedOk.insert(mkey("cs_mandy"));
+        const uint64_t was = g_playerPed;
+        n = g_notes.size();
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("Peds") && open("Model Changer") && open("Story Characters") && open("Cs Mandy"), "Peds > Model Changer > Story Characters > Cs Mandy");
+        frames(900);
+        CHECK(g_playerPed != was && W[g_playerPed].model == mkey("cs_mandy") && notedSince("You are now Cs Mandy: 3 looks in Wardrobe > Character Looks", n),
+              "became Mandy: the model changer says where her 3 looks are");
+        for (int i = 0; i < 6; ++i) tap(VK_BACK);
+        frames(3);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("Wardrobe") && open("Character Looks") && selectRow("Look 1", 40), "Wardrobe > Character Looks, on you");
+        before = looks::simDresses; n = g_notes.size();
+        tap(VK_RETURN); frames(400);
+        CHECK(looks::simDresses == before + 1 && dressed == g_playerPed && onPed(0x7E000001u) == 1 && notedSince("is in look 1", n), "look 1 on you, as Mandy");
+        for (int i = 0; i < 6; ++i) tap(VK_BACK);
+        frames(3);
+        bool back = false;
+        jobs::post("restore", [&back] { back = game::restoreOriginal(); });
+        frames(900);
+        CHECK(back && g_playerPed == was, "back to your own character");
+        W[mandy].deleted = true; W[beach].deleted = true;
+        looks::simOn = false; looks::simDress = nullptr; looks::simLooks.clear();
+        metaped::simOn = false; metaped::simLook.clear(); metaped::simDefs.clear();
+    }
+
+    printf("== A story model's own body (bodyuppers / bodylowers), and its own clothes put back as its look\n");
+    {
+        auto onPed = [](uint64_t item) { return (int)std::count(metaped::simDefs.begin(), metaped::simDefs.end(), item); };
+        auto put = [](uint32_t cat, uint32_t item) { metaped::simLook.push_back(cat); metaped::simDefs.push_back(item); };
+        uint64_t dressed = 0;
+        looks::simDress = [&](const Ped& p, int i) {  // as above: a look replaces the clothes with its own dress and shoes
+            dressed = p.a;
+            for (size_t k = metaped::simLook.size(); k-- > 0;)
+                if (metaped::simLook[k] == joaat("dress") || metaped::simLook[k] == joaat("shoes")) {
+                    metaped::simLook.erase(metaped::simLook.begin() + k); metaped::simDefs.erase(metaped::simDefs.begin() + k); }
+            metaped::simLook.push_back(joaat("dress")); metaped::simDefs.push_back(0x7E000000u + uint32_t(i));
+            metaped::simLook.push_back(joaat("shoes")); metaped::simDefs.push_back(0x7E000100u + uint32_t(i));
+        };
+        metaped::simOn = true; metaped::simDress = nullptr; metaped::simRequests.clear(); metaped::simLoadRequests = 3;
+        looks::simOn = true; looks::simLooks.clear(); looks::simLooks[mkey("cs_vicki")] = 3; looks::simLoadSeconds = 0.3; looks::simRefuseAsks = 0; looks::simRefusals = 0;
+        const uint32_t skinUp = 0x5B000001u, skinLow = 0x5B000002u, tone = 0x5B000003u, unknownPart = 0x5B000004u;
+        for (uint32_t i = 0; i < 3; ++i) for (uint32_t it : {0x7E000000u + i, 0x7E000100u + i}) { metaped::simKeyless.insert(it); metaped::simNoKey.insert(it); }
+        for (uint32_t it : {skinUp, skinLow, tone, unknownPart}) { metaped::simKeyless.insert(it); metaped::simNoKey.insert(it); }
+        const uint64_t mandy = newEnt(0, mkey("cs_vicki"), 31.f, 20.f, 5.f, 0.f);
+        Ped q; q.a = mandy; q.b = 0xBEEF;
+        // her body, skin tone and a part in a category no table names; in look 1 (a dress and shoes the game keeps no key for)
+        metaped::simLook.clear(); metaped::simDefs.clear();
+        put(joaat("heads"), 0); put(joaat("bodyuppers"), skinUp); put(joaat("bodylowers"), skinLow); put(joaat("skintone"), tone);
+        put(0x3D021A99u, unknownPart); put(joaat("dress"), 0x7E000001u); put(joaat("shoes"), 0x7E000101u);
+        size_t n = g_notes.size();
+        wardrobe::testPedStrip(q); frames(400);
+        CHECK(!onPed(0x7E000001u) && !onPed(0x7E000101u) && onPed(skinUp) && onPed(skinLow) && onPed(tone) && onPed(unknownPart) && notedSince("2 pieces off", n),
+              "Take Off Everything on a story model: bodyuppers + bodylowers are its body, so the dress and shoes come off and the body stays (%s)",
+              metaped::list(metaped::simLook).c_str());
+        CHECK(wardrobe::testPedState(q, 0) == 2, "its own look saved as its 2 pieces of clothing, not its skin or the part Kerosene can't name (%d)", wardrobe::testPedState(q, 0));
+        // Put Clothes Back: no key for them and its look not known yet: nothing is touched, it says what to do
+        n = g_notes.size();
+        wardrobe::testPedRestore(q); frames(300);
+        CHECK(!onPed(0x7E000001u) && onPed(skinUp) && notedSince("can't be put back piece by piece", n), "Put Clothes Back, its look not known: left as it is, told to pick its look");
+        // a look worn once is known by its pieces: look 1 is hers, so Put Clothes Back puts look 1 on
+        double t = g_simTime;
+        wardrobe::testPedLook(q, 1); frames(300);
+        CHECK(loggedSince("own look was look 1", t) == 1, "putting look 1 on shows it's the look she wore");
+        wardrobe::testPedLook(q, 2); frames(300);
+        n = g_notes.size();
+        wardrobe::testPedRestore(q); frames(400);
+        CHECK(onPed(0x7E000001u) == 1 && onPed(0x7E000101u) == 1 && !onPed(0x7E000002u) && onPed(skinUp) && notedSince("is back in its own clothes (look 1)", n),
+              "Put Clothes Back: back in look 1, her own (%s)", metaped::list(metaped::simLook).c_str());
+        // Stay Undressed on her: clothes that come back come off, the body stays
+        wardrobe::testPedKeep(q, true); frames(400);
+        put(joaat("shoes"), 0x7E000101u);
+        frames(60);
+        CHECK(!onPed(0x7E000101u) && onPed(skinUp) && onPed(skinLow) && onPed(tone), "Stay Undressed on her: the shoes the game put back came off, her body stays");
+        wardrobe::testPedKeep(q, false);
+        W[mandy].deleted = true;
+        metaped::simKeyless.clear(); metaped::simNoKey.clear();
+        looks::simOn = false; looks::simDress = nullptr; looks::simLooks.clear();
+        metaped::simOn = false; metaped::simLook.clear(); metaped::simDefs.clear();
+    }
+
+    printf("== Outfits saved and loaded 1:1 (0.10.0)\n");
+    {
+        auto onPed = [](uint64_t item) { return (int)std::count(metaped::simDefs.begin(), metaped::simDefs.end(), item); };
+        auto put = [](const char* cat, uint32_t item) { metaped::simLook.push_back(joaat(cat)); metaped::simDefs.push_back(item); };
+        auto drop = [](uint32_t item) { for (size_t k = metaped::simDefs.size(); k-- > 0;) if (metaped::simDefs[k] == item) { metaped::simDefs.erase(metaped::simDefs.begin() + k); metaped::simLook.erase(metaped::simLook.begin() + k); } };
+        auto equips = [](uint64_t ped, double t) { int k = 0; for (auto& c : g_calls) k += c.t >= t && c.name == "_0x33E80177B03DA5B6" && !c.cells.empty() && c.cells[0] == ped; return k; };
+        metaped::simOn = true; metaped::simDress = nullptr; metaped::simRequests.clear(); metaped::simLoadRequests = 3;
+        metaped::simNoKey.clear(); metaped::simKeyless.clear(); metaped::simGender = 1;
+        const uint32_t jacket = 0x5A5B0001u, pants = 0x5A5B0002u, shoes = 0x5A5B0003u, hair = 0x5A5B0004u;
+        const uint32_t hat = simcat::pick("Hats & Caps", 3), hairdo = simcat::pick("Hairstyles", 2);
+        g_pieceCat[jacket] = joaat("jackets"); g_pieceCat[pants] = joaat("pants"); g_pieceCat[shoes] = joaat("shoes"); g_pieceCat[hair] = joaat("hair");
+        g_pieceCat[hat] = joaat("hats"); g_pieceCat[hairdo] = joaat("hair");
+        // a ped of a model in the lists: its name as the menu shows it has spaces ("A M M Aa Bigshot ...")
+        const uint64_t bp = newEnt(0, mkey("a_m_m_aa_bigshot_beachpop_mixed_high_00"), 41.f, 20.f, 5.f, 0.f);
+        Ped q; q.a = bp; q.b = 0xBEEF;
+        metaped::simLook.clear(); metaped::simDefs.clear();
+        put("heads", 0); put("basetops", 0); put("basebottoms", 0); put("jackets", jacket); put("pants", pants); put("shoes", shoes); put("hair", hair);
+        const bool saved = wardrobe::testPedSaveOutfit(q, 1);
+        std::string file; { FILE* f = fopen((g_root + "mods/Kerosene/outfits.ini").c_str(), "r"); char line[4096]; while (f && fgets(line, sizeof line, f)) file += line; if (f) fclose(f); }
+        CHECK(saved && !wardrobe::testPedOutfitValue(q, 1).empty() && file.find("slot.1=a_m_m_aa_bigshot_beachpop_mixed_high_00|") != std::string::npos,
+              "saved for a model whose shown name has spaces, and it's in outfits.ini as slot 1 with the model's own name (it used to be dropped)");
+        // changed since: the pants off, a hat on, another hairstyle in place of its hair
+        drop(pants); put("hats", hat); drop(hair); put("hair", hairdo);
+        double t = g_simTime; size_t n = g_notes.size();
+        wardrobe::testPedWearOutfit(q, 1); frames(900);
+        CHECK(onPed(jacket) == 1 && onPed(pants) == 1 && onPed(shoes) == 1 && onPed(hair) == 1 && !onPed(hat) && !onPed(hairdo) && notedSince("is wearing outfit 1", n),
+              "Wear Outfit 1: exactly as saved: the pants back, the hat off, its own hair back and the new hairstyle gone (%s)", metaped::list(metaped::simLook).c_str());
+        CHECK(equips(bp, t) == 2, "only the missing pieces go on (the pants and the hair: %d equips), nothing taken off and put on again", equips(bp, t));
+        // a story model: its own clothes have no key, so the outfit is its look plus what was put on it
+        looks::simOn = true; looks::simLooks[mkey("cs_vicki")] = 3; looks::simLoadSeconds = 0.3; looks::simRefuseAsks = 0; looks::simRefusals = 0;
+        looks::simDress = [&](const Ped&, int i) {  // a whole look: every piece of clothing replaced (body, head and hair stay)
+            for (size_t k = metaped::simLook.size(); k-- > 0;)
+                if (metaped::simDefs[k] && metaped::simLook[k] != joaat("hair") && metaped::simLook[k] != joaat("bodyuppers") &&
+                    metaped::simLook[k] != joaat("bodylowers")) { metaped::simLook.erase(metaped::simLook.begin() + k); metaped::simDefs.erase(metaped::simDefs.begin() + k); }
+            put("dress", 0x7E000000u + uint32_t(i)); put("shoes", 0x7E000100u + uint32_t(i));
+        };
+        for (uint32_t i = 0; i < 3; ++i) for (uint32_t it : {0x7E000000u + i, 0x7E000100u + i}) { metaped::simKeyless.insert(it); metaped::simNoKey.insert(it); }
+        const uint64_t vk = newEnt(0, mkey("cs_vicki"), 43.f, 20.f, 5.f, 0.f);
+        Ped v; v.a = vk; v.b = 0xBEEF;
+        metaped::simLook.clear(); metaped::simDefs.clear();
+        put("heads", 0); put("bodyuppers", 0x5B100001u); put("bodylowers", 0x5B100002u); put("dress", 0x7E000000u); put("shoes", 0x7E000100u);
+        metaped::simKeyless.insert(0x5B100001u); metaped::simKeyless.insert(0x5B100002u);
+        wardrobe::testPedLook(v, 1); frames(400);
+        wardrobe::testPedWear(v, hat); frames(500);
+        const bool lookSaved = wardrobe::testPedSaveOutfit(v, 2);
+        const std::string val = wardrobe::testPedOutfitValue(v, 2);
+        CHECK(lookSaved && val.rfind("cs_vicki|look:1,", 0) == 0 && onPed(hat) == 1,
+              "Vicki in look 1 with a hat: saved as look 1 and the hat (%s)", val.c_str());
+        wardrobe::testPedLook(v, 2); frames(400);
+        drop(hat);
+        n = g_notes.size();
+        wardrobe::testPedWearOutfit(v, 2); frames(1200);
+        CHECK(onPed(0x7E000001u) == 1 && onPed(0x7E000101u) == 1 && onPed(hat) == 1 && !onPed(0x7E000002u) && onPed(0x5B100001u) && notedSince("is wearing outfit 2", n),
+              "Wear Outfit 2: look 1 again, the hat back, look 2 gone, her body untouched (%s)", metaped::list(metaped::simLook).c_str());
+        // her own clothes, in a look Kerosene hasn't seen: they can't be saved, and it says what to do
+        const uint64_t vk2 = newEnt(0, mkey("cs_vicki"), 45.f, 20.f, 5.f, 0.f);
+        Ped v2; v2.a = vk2; v2.b = 0xBEEF;
+        metaped::simLook.clear(); metaped::simDefs.clear();
+        put("heads", 0); put("bodyuppers", 0x5B100001u); put("bodylowers", 0x5B100002u); put("dress", 0x5C000001u);
+        metaped::simKeyless.insert(0x5C000001u); metaped::simNoKey.insert(0x5C000001u);
+        CHECK(!wardrobe::testPedSaveOutfit(v2, 3) && wardrobe::testPedOutfitValue(v2, 3).empty(), "her own clothes in a look not seen yet: not saved (no outfit that can't be put back)");
+        // every slot is for any model: Vicki's outfit (slot 2) on the beach ped swaps it for Vicki where it stands
+        W[vk].deleted = true; W[vk2].deleted = true;
+        g_pedOk.insert(mkey("cs_vicki")); g_pedOk.insert(mkey("a_m_m_aa_bigshot_beachpop_mixed_high_00"));
+        metaped::simLook.clear(); metaped::simDefs.clear();
+        put("heads", 0); put("basetops", 0); put("basebottoms", 0); put("jackets", jacket); put("pants", pants);
+        const uint64_t idBefore = g_nextId;
+        n = g_notes.size();
+        wardrobe::testPedWearOutfit(q, 2); frames(1500);
+        uint64_t swapped = 0;
+        for (auto& [id, e] : W) if (id >= idBefore && !e.deleted && e.kind == 0 && e.model == mkey("cs_vicki")) swapped = id;
+        CHECK(swapped && W[bp].deleted && onPed(0x7E000001u) == 1 && onPed(hat) == 1 && !onPed(jacket) && notedSince("is wearing outfit 2", n),
+              "Vicki's outfit on the beach ped: swapped for a Vicki where it stood, in look 1 with the hat (%s)", metaped::list(metaped::simLook).c_str());
+        // and on you, from the Wardrobe as a model: you become the beach model in outfit 1
+        const uint64_t meBefore = g_playerPed;
+        n = g_notes.size();
+        wardrobe::testSelfWearOutfit(1); frames(1500);
+        CHECK(g_playerPed != meBefore && W[g_playerPed].model == mkey("a_m_m_aa_bigshot_beachpop_mixed_high_00") && onPed(jacket) == 1 && onPed(pants) == 1 &&
+              onPed(shoes) == 1 && notedSince("is wearing outfit 1", n), "outfit 1 on you: you become the beach model, in its outfit (%s)", metaped::list(metaped::simLook).c_str());
+        // an outfit filed per model by an earlier 0.10.0 build moves into a free slot when an Outfits page opens
+        { FILE* f = fopen((g_root + "mods/Kerosene/outfits.ini").c_str(), "a"); fprintf(f, "model.cs_vicki_4=look:2\n"); fclose(f); }
+        // the page lists every slot whatever the ped is, and the save page every slot too
+        for (int i = 0; i < 6; ++i) tap(VK_BACK);
+        frames(3);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        { const bool page = open("Wardrobe") && open("Outfits");
+          const bool o1 = selectRow("Outfit 1", 60), o2 = selectRow("Outfit 2", 60), o10 = selectRow("Outfit 10", 60), save = selectRow("Save Current As...", 60);
+          CHECK(page && o1 && o2 && o10 && save, "Wardrobe > Outfits (as the beach model) lists all ten slots, Vicki's too, and Save Current As... (%d %d %d %d %d)", page, o1, o2, o10, save); }
+        for (int i = 0; i < 6; ++i) tap(VK_BACK);
+        frames(3);
+        { std::string f2; FILE* f = fopen((g_root + "mods/Kerosene/outfits.ini").c_str(), "r"); char line[4096]; while (f && fgets(line, sizeof line, f)) f2 += line; if (f) fclose(f);
+          CHECK(f2.find("model.cs_vicki_4") == std::string::npos && f2.find("=cs_vicki|look:2") != std::string::npos, "an old per-model outfit was moved into a free slot"); }
+        { bool back = false;
+          jobs::post("restore", [&back] { back = game::restoreOriginal(); });
+          frames(900);
+          CHECK(back && g_playerPed == meBefore, "back to your own character"); }
+        // Jason's Wardrobe > Outfits lists the outfits of any model too (becoming that model)
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        { const bool page = open("Wardrobe") && open("Outfits");
+          int steps = -1;  // how far down the first other-model outfit is: it must be on the first screen
+          for (int k = 0; k < 12 && steps < 0; ++k) { if (selectRow("Cs Vicki: Outfit 2", 1)) steps = k; }
+          for (int k = 0; k < 20; ++k) tap(VK_UP);
+          CHECK(page && steps >= 0 && steps <= 9 && selectRow("A M M Aa Bigshot", 40) && selectRow("Save Current As...", 40),
+                "your own Wardrobe > Outfits lists the other models' outfits by name near the top (Cs Vicki's %d rows down), saving on its own page", steps); }
+        for (int i = 0; i < 6; ++i) tap(VK_BACK);
+        frames(3);
+        W[swapped].deleted = true;
+        metaped::simKeyless.clear(); metaped::simNoKey.clear();
+        looks::simOn = false; looks::simDress = nullptr; looks::simLooks.clear();
+        metaped::simOn = false; metaped::simLook.clear(); metaped::simDefs.clear();
+    }
+
+    printf("== Wardrobe: the whole catalog by default\n");
+    {
+        for (int i = 0; i < 4; ++i) tap(VK_BACK);
+        frames(3);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("Wardrobe") && selectRow("Wardrobe Items Only", 80), "Wardrobe > Wardrobe Items Only");
+        std::string state;  // the value drawn on the selected row's line
+        { std::string tmp = g_root + "_probe.txt"; g_drawOut = fopen(tmp.c_str(), "w"); frame(); fclose(g_drawOut); g_drawOut = nullptr;
+          FILE* f = fopen(tmp.c_str(), "r"); char line[2048]; float rowY = -1; std::vector<std::pair<float, std::string>> texts;
+          while (fgets(line, sizeof line, f)) {
+              float x, y, sz; unsigned col; int al; char txt[1024] = {0};
+              if (sscanf(line, "T %f %f %f %x %d %1023[^\n]", &x, &y, &sz, &col, &al, txt) != 6) continue;
+              texts.push_back({y, txt});
+              if (std::string(txt).rfind("Wardrobe Items Only", 0) == 0 && col == 0xFFFFFFFFu && al == 0) rowY = y;
+          }
+          fclose(f);
+          for (auto& [y, t] : texts) if (std::fabs(y - rowY) < 0.008f && (t == "ON" || t == "OFF")) state = t; }
+        CHECK(state == "OFF", "it's off when the game starts: every category lists the whole catalog, owned or not (%s)", state.c_str());
+        for (int i = 0; i < 4; ++i) tap(VK_BACK);
+        frames(3);
+        // become a model in Peds: the Wardrobe is that model's page; back to your character: the story wardrobe again
+        const uint64_t was = g_playerPed;
+        bool became = false;
+        g_pedOk.insert(mkey("a_m_y_beach_01"));
+        jobs::post("become", [&became] { became = game::setPlayerModel(mkey("a_m_y_beach_01")); });
+        frames(900);
+        CHECK(became && g_playerPed != was, "became a_m_y_beach_01 through the model changer");
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("Wardrobe") && selectRow("Outfits", 60) && selectRow("Put Clothes Back", 60) && !selectRow("Restore Story Outfit", 40),
+              "the Wardrobe works on the model you became: its own look, Put Clothes Back, Outfits (no story outfit)");
+        for (int i = 0; i < 4; ++i) tap(VK_BACK);
+        frames(3);
+        bool back = false;
+        jobs::post("restore", [&back] { back = game::restoreOriginal(); });
+        frames(900);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(back && g_playerPed == was && open("Wardrobe") && selectRow("Restore Story Outfit", 80), "back to your character: the story wardrobe again");
+        for (int i = 0; i < 4; ++i) tap(VK_BACK);
+        frames(3);
+    }
+
+    printf("== Animals: by class and habitat, and playing as one\n");
+    {
+        auto calls = [](const char* name, uint64_t ped, double t, const Call** last = nullptr) {
+            int k = 0;
+            for (auto& c : g_calls) if (c.t >= t && c.name == name && !c.cells.empty() && c.cells[0] == ped) { ++k; if (last) *last = &c; }
+            return k; };
+        for (int i = 0; i < 5; ++i) tap(VK_BACK);
+        frames(3);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("Peds") && open("Ped Spawner") && selectRow("Animals", 120), "Peds > Ped Spawner > Animals");
+        tap(VK_RETURN); frames(5);
+        { bool all = true; std::string miss;
+          for (const char* r : {"Mammals", "Birds", "Reptiles", "Fish", "Amphibians", "Crustaceans & Insects", "Land", "Water", "Sky", "All Animals", "Animal Controls"})
+              if (!selectRow(r, 30)) { all = false; miss += std::string(r) + " "; }
+          CHECK(all, "the Animals page: by class, by habitat, all of them, and the controls%s%s", miss.empty() ? "" : "; missing ", miss.c_str()); }
+        CHECK(open("Mammals") && selectRow("Boxer (Female)", 300) && selectRow("Labrador Retriever", 300), "Mammals lists the dogs by name (Boxer (Female), Labrador Retriever)");
+        tap(VK_BACK); frames(3);
+        CHECK(open("Sky") && selectRow("Bald Eagle", 200) && !selectRow("Boxer", 120), "Sky: the birds, not the dogs");
+        for (int i = 0; i < 6; ++i) tap(VK_BACK);
+        frames(3);
+
+        // playing as a dog: R attacks the ped in front of it, E barks at it, Space jumps (a hop when the game doesn't)
+        const uint64_t was = g_playerPed;
+        g_pedOk.insert(mkey("crm_dog_boxer_m_00")); g_pedOk.insert(mkey("crb_pelican_browneastern_m_00"));
+        bool became = false;
+        double t = g_simTime;
+        jobs::post("become", [&became] { became = game::setPlayerModel(mkey("crm_dog_boxer_m_00")); if (became) animals::becameAnimal(game::me()); });
+        frames(900);
+        CHECK(became && animals::controlling() && loggedSince("animal: became crm_dog_boxer_m_00", t) == 1, "became a Boxer: Kerosene knows it's an animal (and logs its weapon)");
+        Ent& dog = W[g_playerPed];
+        dog.x += 60.f; dog.y += 60.f;  // away from the ambient peds: only the victim is near
+        const uint64_t victim = newEnt(0, mkey("a_m_y_beach_01"), dog.x - std::sin(dog.h) * 1.5f, dog.y + std::cos(dog.h) * 1.5f, dog.z, 0.f);
+        t = g_simTime;
+        tap('R'); frames(5);
+        const Call* d = nullptr;
+        CHECK(calls("TASK_COMBAT_ANIMAL_CHARGE_PED", g_playerPed, t) == 1 && calls("APPLY_DAMAGE_TO_PED", victim, t, &d) == 1 && d && d->cells[2] == 45 &&
+              calls("APPLY_FORCE_TO_ENTITY", victim, t) == 1 && calls("SET_ENTITY_VELOCITY", g_playerPed, t) == 0,
+              "R, a ped 1.5 m in front: the dog bites where it stands (45 damage, the ped knocked back), no pounce");
+        frames(60);
+        CHECK(calls("CLEAR_PED_TASKS", g_playerPed, t) == 1, "the attack task is ended after 0.7 s: control back, no running after the ped");
+        // the AI starts chasing after the bite: cut short
+        t = g_simTime;
+        frames(10); tap('R'); frames(3);
+        dog.x += 1.5f; frames(2);
+        CHECK(calls("CLEAR_PED_TASKS", g_playerPed, t) == 1 && loggedSince("started chasing", t) == 1 && g_simTime - t < 0.4,
+              "a bite that turns into a chase (moved 1.5 m) is ended at once");
+        dog.x -= 1.5f;  // back, away from the ambient peds
+        frames(60);
+        // only the victim near the dog (a bodyguard from earlier follows the player around)
+        for (auto& [id, e] : W)
+            if (id != g_playerPed && id != victim && e.kind == 0 && !e.deleted && std::hypot(e.x - dog.x, e.y - dog.y) < 30.f) e.deleted = true;
+        // 4.5 m away: a pounce at it, and the bite when it lands
+        W[victim].x = dog.x - std::sin(dog.h) * 4.5f; W[victim].y = dog.y + std::cos(dog.h) * 4.5f;
+        g_simCarry = true;
+        t = g_simTime;
+        tap('R'); frames(1);
+        const Call* v = nullptr;
+        const int leaps = calls("SET_ENTITY_VELOCITY", g_playerPed, t, &v);
+        const float vz = v ? fcell(v->cells[3]) : 0.f, vxy = v ? std::hypot(fcell(v->cells[2]), fcell(v->cells[2], 1)) : 0.f;
+        frames(40);
+        CHECK(leaps == 3 && vz > 2.5f && vxy > 3.f && calls("APPLY_DAMAGE_TO_PED", victim, t) == 1 && calls("TASK_COMBAT_ANIMAL_CHARGE_PED", g_playerPed, t) == 1 &&
+              loggedSince("(pounce)", t) == 1,
+              "R, a ped 4.5 m away: the dog pounces at it (3 frames, %.1f m/s across, %.1f up) and bites when it lands", vxy, vz);
+        g_simCarry = false; g_simVx = g_simVy = g_simVz = 0.f;
+        frames(60);
+        // too far: a snap at the air, nothing runs
+        W[victim].x = dog.x - std::sin(dog.h) * 12.f; W[victim].y = dog.y + std::cos(dog.h) * 12.f;
+        t = g_simTime;
+        tap('R'); frames(30);
+        CHECK(calls("TASK_COMBAT_ANIMAL_CHARGE_PED", g_playerPed, t) == 0 && calls("SET_ENTITY_VELOCITY", g_playerPed, t) == 0 &&
+              loggedSince("nobody within", t) == 1, "R with nobody near: a snap at the air, the dog doesn't run off");
+        W[victim].x = dog.x - std::sin(dog.h) * 2.f; W[victim].y = dog.y + std::cos(dog.h) * 2.f;
+        t = g_simTime;
+        tap('E'); frames(5);
+        const Call* b = nullptr;
+        CHECK(calls("TASK_BARK", g_playerPed, t, &b) == 1 && b && b->cells[2] == victim, "E: it barks at that ped");
+        frames(80);
+        CHECK(calls("CLEAR_PED_TASKS", g_playerPed, t) == 1, "and the bark task ends after 1.2 s (it doesn't walk on)");
+        // moving on its own, no key held: its tasks cleared, then cleared at once; with W held it's left alone
+        CHECK(calls("SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", g_playerPed, 0) >= 1, "its own reactions are blocked, as for a player");
+        frames(60);
+        g_simGait = 2; g_simGaitSpeed = 4.f; g_simDirX = 0.f; g_simDirY = 1.f;
+        t = g_simTime;
+        frames(10);
+        const int soft = calls("CLEAR_PED_TASKS", g_playerPed, t), hard = calls("CLEAR_PED_TASKS_IMMEDIATELY", g_playerPed, t);
+        frames(60);
+        CHECK(soft == 1 && hard == 0 && calls("CLEAR_PED_TASKS_IMMEDIATELY", g_playerPed, t) >= 1 && loggedSince("moved on its own", t) == 1 &&
+              loggedSince("kept moving", t) == 1,
+              "the dog walking off by itself with no key held: its tasks cleared at once, then cleared outright 0.6 s later (logged once each)");
+        t = g_simTime;
+        hold('W', 1.5);
+        CHECK(calls("CLEAR_PED_TASKS", g_playerPed, t) == 0 && calls("CLEAR_PED_TASKS_IMMEDIATELY", g_playerPed, t) == 0, "W held: you're moving it, left alone");
+        g_simGait = 0; g_simGaitSpeed = 0.f; g_simVx = g_simVy = 0.f;
+        frames(30);
+        t = g_simTime;
+        tap(VK_SPACE); frames(30);
+        int up = 0; for (auto& c : g_calls) up += c.t >= t && c.name == "SET_ENTITY_VELOCITY" && !c.cells.empty() && c.cells[0] == g_playerPed;
+        CHECK(calls("TASK_JUMP", g_playerPed, t) == 1 && up == 3 && loggedSince("a hop instead", t) == 1, "Space: TASK_JUMP, and a hop when the game doesn't jump it (%d frames)", up);
+        t = g_simTime;
+        tap(VK_F7); frames(5); tap('R'); frames(5); tap(VK_BACK); tap(VK_BACK); frames(5);
+        CHECK(calls("TASK_COMBAT_ANIMAL_CHARGE_PED", g_playerPed, t) == 0, "not with the menu open");
+        // a pelican: Space takes off (here the game doesn't lift it, and Kerosene says so)
+        jobs::post("restore", [] { game::restoreOriginal(); }); frames(600);
+        became = false;
+        jobs::post("become", [&became] { became = game::setPlayerModel(mkey("crb_pelican_browneastern_m_00")); if (became) animals::becameAnimal(game::me()); });
+        frames(900);
+        size_t n = g_notes.size(); t = g_simTime;
+        tap(VK_SPACE); frames(150);
+        CHECK(became && calls("TASK_FLY_TO_COORD", g_playerPed, t) >= 2 && calls("TASK_JUMP", g_playerPed, t) == 0 && notedSince("won't fly this bird", n),
+              "a pelican: Space takes off (flies toward the camera), and when the game keeps it on the ground it says so");
+        // back to yourself: the keys are the game's again
+        jobs::post("restore", [] { game::restoreOriginal(); }); frames(600);
+        t = g_simTime;
+        tap('R'); frames(5);
+        CHECK(g_playerPed == was && !animals::controlling() && calls("TASK_COMBAT_ANIMAL_CHARGE_PED", g_playerPed, t) == 0, "yourself again: R does nothing of Kerosene's");
+        W[victim].deleted = true;
+    }
+    {
+        // A peds.txt from 0.9.2 (94 animals under one "Animals" heading) left in the data folder by an update that only
+        // copied Kerosene.asi: the built-in 310 by class and habitat take the old animals' place.
+        const std::string p = g_root + "mods/Kerosene/peds.txt";
+        std::string cur;
+        { FILE* f = fopen(p.c_str(), "rb"); char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f))) cur.append(b, n); fclose(f); }
+        FILE* f = fopen(p.c_str(), "w");
+        fputs("Police & Law|csb_cop_01\nAnimals|a_c_boar_01\nAnimals|a_c_shark_01\nAnimals|my_own_animal\n", f);
+        fclose(f);
+        models::load();
+        size_t animals = 0, flat = 0, police = 0;
+        for (const models::Model& m : models::list(models::PEDS)) {
+            if (m.category.rfind("Animals/", 0) == 0) ++animals;
+            if (m.category == "Animals") ++flat;
+            if (m.category == "Police & Law") ++police;
+        }
+        CHECK(animals == 310 && flat == 0 && police == 1,
+              "an old peds.txt (one Animals heading): its animals give way to the built-in 310, its other lines stay");
+        frames(2);
+        f = fopen(p.c_str(), "wb"); fwrite(cur.data(), 1, cur.size(), f); fclose(f);
+        models::load();
+        animals = 0;
+        for (const models::Model& m : models::list(models::PEDS)) animals += m.category.rfind("Animals/", 0) == 0;
+        CHECK(animals == 310 && models::list(models::PEDS).size() == 2535, "the 0.10.0 peds.txt is read as it is");
+        frames(30);
+    }
+
+    printf("== No Ragdoll (pull request #16): held every frame, high-fall recovery\n");
+    {
+        g_playerVeh = 0; g_playerPed = PLAYER; g_simInAir = false;
+        Ent& me = W[PLAYER]; me.x = 100.f; me.y = 200.f; me.z = 30.f;
+        // calls of one native on one ped since t (bodyguards use the ragdoll natives too)
+        auto on = [](const char* name, uint64_t ped, double t, const Call** last = nullptr) {
+            int k = 0;
+            for (auto& c : g_calls) if (c.t >= t && c.name == name && !c.cells.empty() && c.cells[0] == ped) { ++k; if (last) *last = &c; }
+            return k; };
+        auto fall = [&](float from, float to, float step) {  // in the air from `from` down to `to`, then landed
+            me.z = from; g_simInAir = true;
+            for (float z = from; z > to; z -= step) { me.z = z; frame(); }
+            me.z = to; g_simInAir = false; };
+        for (int i = 0; i < 4; ++i) tap(VK_BACK);
+        frames(3);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("Player") && selectRow("No Ragdoll", 60), "Player > No Ragdoll");
+        double t = g_simTime; tap(VK_RETURN); frames(30);
+        const Call* f = nullptr; const int holds = on("SET_RAGDOLL_BLOCKING_FLAGS", PLAYER, t, &f);
+        CHECK(holds >= 30 && f && f->cells.size() == 3 && f->cells[2] == 0x3EFFF && on("SET_PED_CAN_RAGDOLL", PLAYER, t) >= 30 &&
+              on("SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT", PLAYER, t) >= 30,
+              "on: held every frame (%d in 30 frames), every cause but dead peds blocked (0x%llX)", holds, f ? (unsigned long long)f->cells.back() : 0ull);
+        t = g_simTime; fall(31.f, 30.f, 0.2f); frames(20);
+        CHECK(on("CLEAR_PED_TASKS_IMMEDIATELY", PLAYER, t) == 0, "a 1 m drop is left alone");
+        me.z = 60.f; frames(2); t = g_simTime; fall(60.f, 30.f, 0.5f); double land = g_simTime; frames(30);
+        const Call* c = nullptr; const Call* v = nullptr;
+        const int stood = on("CLEAR_PED_TASKS_IMMEDIATELY", PLAYER, t, &c); on("SET_ENTITY_VELOCITY", PLAYER, t, &v);
+        CHECK(stood == 1 && c && c->t - land > 0.09 && c->t - land < 0.2 && v && v->t == c->t,
+              "a 30 m fall: stood up once, %.2f s after landing, velocity zeroed", c ? c->t - land : -1.0);
+        me.z = 60.f; frames(30); t = g_simTime; g_simInAir = true;
+        for (int i = 0; i < 20; ++i) { me.z = 60.f - i * 0.5f; frame(); }
+        const double stall = g_simTime; frames(40); g_simInAir = false; frames(10);
+        c = nullptr; const int ledge = on("CLEAR_PED_TASKS_IMMEDIATELY", PLAYER, t, &c);
+        CHECK(ledge == 1 && c && c->t - stall > 0.24 && c->t - stall < 0.4,
+              "still in the air on a ledge after a 10 m drop: stood up once, %.2f s after it stopped", c ? c->t - stall : -1.0);
+        me.z = 30.f; frames(5);
+        // a teleport from 300 m down to the street while in the air is a move, not a fall
+        t = g_simTime; g_simInAir = true; me.z = 300.f; frames(10); me.z = 31.f; frame(); fall(31.f, 30.f, 0.2f); frames(30);
+        CHECK(on("CLEAR_PED_TASKS_IMMEDIATELY", PLAYER, t) == 0, "a teleport down from 300 m isn't taken for a fall");
+        // switching character: the ped left behind gets its ragdoll back, the new one is held
+        const uint64_t other = newEnt(0, W[PLAYER].model, 104.f, 200.f, 30.f, 0.f);
+        t = g_simTime; g_playerPed = other; frames(5);
+        const Call* r = nullptr; on("SET_PED_CAN_RAGDOLL", PLAYER, t, &r);  // Kerosene sees the switch on the next frame
+        CHECK(r && r->cells.back() == 1 && on("CLEAR_RAGDOLL_BLOCKING_FLAGS", PLAYER, t) == 1 && on("SET_RAGDOLL_BLOCKING_FLAGS", PLAYER, r->t + 0.001) == 0 &&
+              on("SET_RAGDOLL_BLOCKING_FLAGS", other, t) >= 4, "switching character: the one left behind can fall again, the new one is held");
+        t = g_simTime; g_playerPed = PLAYER; frames(5); W[other].deleted = true;
+        CHECK(on("CLEAR_RAGDOLL_BLOCKING_FLAGS", other, t) == 1 && on("SET_RAGDOLL_BLOCKING_FLAGS", PLAYER, t) >= 5, "and back again");
+        t = g_simTime; CHECK(selectRow("No Ragdoll", 60), "No Ragdoll row again"); tap(VK_RETURN); frames(5);
+        r = nullptr; on("SET_PED_CAN_RAGDOLL", PLAYER, t, &r);
+        CHECK(on("CLEAR_RAGDOLL_BLOCKING_FLAGS", PLAYER, t) == 1 && r && r->cells.back() == 1, "off: ragdoll allowed again, the flags cleared once");
+        t = g_simTime; me.z = 60.f; frames(5); fall(60.f, 30.f, 0.5f); frames(30);
+        CHECK(on("SET_RAGDOLL_BLOCKING_FLAGS", PLAYER, t) == 0 && on("CLEAR_PED_TASKS_IMMEDIATELY", PLAYER, t) == 0, "off: nothing per frame, a fall is left alone");
+        tap(VK_BACK); frames(3);
+    }
+
+    printf("== Run Speed: up to 5x, on the ground only\n");
+    {
+        g_playerVeh = 0; g_playerPed = PLAYER; g_simInAir = g_simPhysAir = false;
+        Ent& me = W[PLAYER]; me.h = 0.6f;
+        auto forces = [](double t) { int k = 0; for (auto& c : g_calls) if (c.t >= t && c.name == "APPLY_FORCE_TO_ENTITY" && !c.cells.empty() && c.cells[0] == PLAYER) ++k; return k; };
+        auto hs = [] { return std::sqrt(g_simVx * g_simVx + g_simVy * g_simVy); };
+        auto avg = [&](int n) { double sum = 0; for (int i = 0; i < n; ++i) { frame(); sum += hs(); } return float(sum / n); };
+        auto gait = [&](int g, float speed, float dirAngle) { g_simGait = g; g_simGaitSpeed = speed;
+            g_simDirX = -std::sin(dirAngle); g_simDirY = std::cos(dirAngle); };
+        for (int i = 0; i < 4; ++i) tap(VK_BACK);
+        frames(3);
+        if (!selectRow("Player", 30)) { tap(VK_F7); frames(10); }
+        CHECK(open("Player") && selectRow("Run Speed", 60), "Player > Run Speed");
+        for (int i = 0; i < 24; ++i) tap(VK_RIGHT);  // past the end: stops at 5x
+        gait(3, 7.0f, me.h); frames(180);
+        float a = avg(60);
+        CHECK(a > 33.f && a < 37.f, "the slider goes to 5x: sprinting at %.1f m/s (asked 35)", a);
+        for (int i = 0; i < 4; ++i) tap(VK_LEFT);
+        frames(120); a = avg(60);
+        CHECK(a > 26.5f && a < 29.5f, "sprinting at 4x: %.1f m/s (normal 7, asked 28)", a);
+        gait(3, 7.0f, me.h + 1.5708f); frames(120); a = avg(60);
+        CHECK(a > 26.5f && a < 29.5f && std::fabs(g_simVx * -std::sin(me.h + 1.5708f) + g_simVy * std::cos(me.h + 1.5708f) - hs()) < 0.5f,
+              "strafing sideways at 4x: %.1f m/s, along the way you move", a);
+        gait(1, 1.6f, me.h); frames(120); a = avg(60);
+        CHECK(a > 6.0f && a < 6.8f, "walking at 4x: %.1f m/s (asked 6.4)", a);
+        g_simPerUnit = 0.4f; gait(3, 7.0f, me.h); frames(240); a = avg(60);
+        CHECK(a > 26.5f && a < 29.5f, "with the push half as strong as measured it still gets there: %.1f m/s", a);
+        g_simPerUnit = 0.8f; frames(120);
+        double t = g_simTime; g_simWall = true; gait(3, 0.3f, me.h); frames(60);
+        CHECK(forces(t + 0.05) == 0, "running into a wall: no push");
+        g_simWall = false; gait(3, 7.0f, me.h); frames(180);
+        const float onGround = hs();
+        // Off a ledge, and the game reports it one frame late: the push of that frame is taken back.
+        t = g_simTime; g_simPhysAir = true; frame(); g_simInAir = true; float peak = 0;
+        for (int i = 0; i < 30; ++i) { frame(); peak = std::max(peak, hs()); }
+        CHECK(peak <= onGround + 1.0f && forces(t + 0.02) == 0, "off a ledge at %.1f m/s, seen a frame late: the push that slipped through is taken back, then at most %.1f m/s", onGround, peak);
+        g_simPhysAir = g_simInAir = false; frames(60);
+        for (int i = 0; i < 12; ++i) tap(VK_LEFT);
+        t = g_simTime; frames(60);
+        CHECK(forces(t) == 0, "at 1x: no push at all");
+        g_simGait = 0; g_simGaitSpeed = 0.f; g_simVx = g_simVy = 0.f;
+        tap(VK_BACK); frames(3);
+    }
+
+    printf("== issue #9: nothing said twice\n");
+    { auto twice = [](const std::vector<std::string>& v, const std::vector<double>& t, std::string* what) {
+          int n = 0;
+          for (size_t i = 1; i < v.size(); ++i)
+              for (size_t j = i; j-- > 0 && t[j] == t[i];)
+                  if (v[j] == v[i]) { if (!n) *what = v[i]; ++n; break; }
+          return n; };
+      std::string w1, w2; int l = twice(g_logs, g_logT, &w1), n = twice(g_notes, g_noteT, &w2);
+      CHECK(l == 0, "no log line written twice in one frame (%zu lines; %d twice%s%s)", g_logs.size(), l, l ? ": " : "", w1.c_str());
+      CHECK(n == 0, "no notification shown twice in one frame (%zu shown; %d twice%s%s)", g_notes.size(), n, n ? ": " : "", w2.c_str()); }
+
+    printf("== addons\n");
+    addonsTest(g_pass, g_fail, frames, g_logs, g_notes);
+
+    printf("== body shape\n");
+    bodyshapeTest(g_pass, g_fail, frames);
+
+    printf("== native argument counts vs NativeDB\n");
+    if (g_argMismatch.empty()) CHECK(true, "every native call pushed the cell count the NativeDB lists");
+    for (auto& [n, pe] : g_argMismatch) CHECK(false, "%s pushed %d cells, NativeDB says %d", n.c_str(), pe.first, pe.second);
+    std::set<std::string> used; for (auto& k : g_calls) if (k.name[0] != '<') used.insert(k.name);
+    printf("  natives exercised: %zu distinct, %zu calls\n", used.size(), g_calls.size());
+    FILE* uf = fopen((g_root + "natives_used.txt").c_str(), "w"); for (auto& u : used) { const NDB* nd = nullptr; for (auto& [id, p] : g_ndb) if (u == p->name) nd = p; fprintf(uf, "%s %s\n", u.c_str(), nd ? nd->conf : "?"); } fclose(uf);
+
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}

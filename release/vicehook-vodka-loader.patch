@@ -1,0 +1,40 @@
+diff --git a/loader/xinput1_4.cpp b/loader/xinput1_4.cpp
+index 8fac891..c4dc49e 100644
+--- a/loader/xinput1_4.cpp
++++ b/loader/xinput1_4.cpp
+@@ -4,8 +4,8 @@
+ // imports xinput1_4.dll and Windows looks in the program's folder first, so this copy is loaded instead of
+ // the system's. It does two things:
+ //   1. hands every XInput call, by name or by ordinal, to the system's xinput1_4.dll, unchanged;
+-//   2. loads ViceHook.dll from the mods folder: <package>\mods (the folder above the program's), else
+-//      <program folder>\mods. ViceHook then finds the game and loads the .asi plugins beside it, as under
++//   2. loads ViceHook.dll from mods beside vodka.exe. For larp, it checks the package folder first,
++//      then the program folder. ViceHook finds the game and loads the .asi plugins beside it, as under
+ //      VIctory. Without a ViceHook.dll there it only passes XInput through.
+ // It writes one line to ViceHookLoader.log in that mods folder. Taking the file away undoes it.
+ #include <windows.h>
+@@ -62,12 +62,18 @@ DWORD WINAPI loadViceHook(void*) {
+     wchar_t self[MAX_PATH];
+     DWORD n = GetModuleFileNameW(g_self, self, MAX_PATH);
+     if (n == 0 || n >= MAX_PATH) return 0;
+-    std::wstring here = folderOf(self), mods;
+-    for (const std::wstring& dir : {folderOf(here) + L"\\mods", here + L"\\mods"})
+-        if (!dir.empty() && isFile(dir + L"\\ViceHook.dll")) { mods = dir; break; }
+-    if (mods.empty()) return 0;  // no ViceHook: XInput only
+-
+-    std::wstring dll = mods + L"\\ViceHook.dll";
++    wchar_t executable[MAX_PATH];
++    n = GetModuleFileNameW(nullptr, executable, MAX_PATH);
++    if (n == 0 || n >= MAX_PATH) return 0;
++    const wchar_t* name = wcsrchr(executable, L'\\');
++    const bool vodka = _wcsicmp(name ? name + 1 : executable, L"vodka.exe") == 0;
++    const std::wstring here = folderOf(self);
++    std::wstring mods = here + L"\\mods";
++    const std::wstring parent = folderOf(here);
++    if (!vodka && !parent.empty() && isFile(parent + L"\\mods\\ViceHook.dll"))
++        mods = parent + L"\\mods";
++    const std::wstring dll = mods + L"\\ViceHook.dll";
++    if (!isFile(dll)) return 0;  // no ViceHook: XInput only
+     HMODULE vh = LoadLibraryExW(dll.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+     DWORD err = vh ? 0 : GetLastError();
+     if (FILE* f = _wfsopen((mods + L"\\ViceHookLoader.log").c_str(), L"w", _SH_DENYNO)) {
