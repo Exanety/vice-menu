@@ -135,14 +135,16 @@ void load() {
 int buildMenu() {
     const int id = ui::create("Speedometer", "speedometer");
     ui::get(id)
-        .toggle("Show Speedometer", &g_on, "Your vehicle's speed on screen while you drive. Saved automatically.", [] {
+        .toggle("Enable", &g_on, "Your vehicle's speed on screen while you drive. Saved automatically.", [] {
             if (!g_on) g_have = false;
             save();
         })
+        .section("Display")
         .list("Units", &g_units, std::vector<std::string>(kUnitNames, kUnitNames + UNIT_COUNT),
               "Miles per hour, kilometres per hour or metres per second.", [] { save(); })
         .list("Position", &g_place, std::vector<std::string>(kPlaceNames, kPlaceNames + PLACE_COUNT),
               "Where the speedometer sits on screen.", [] { save(); })
+        .section("Speed")
         .info("Peak Speed", "The highest speed in the vehicle you're in. Starts again when you change vehicles.",
               [] { return g_have ? inUnits(g_peak) + " " + kUnitNames[g_units] : std::string("-"); })
         .action("Reset Peak Speed", "Start the peak again, e.g. before testing a top speed change.", [] {

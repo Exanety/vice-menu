@@ -66,6 +66,8 @@ namespace screen {
 bool project(Vec3 w, float* x, float* y);           // window fractions 0..1 (origin top left); false: off screen
 Vec3 cameraPosition();                              // the camera the game rendered this frame
 float cameraYaw();                                  // radians; forward = (-sin yaw, cos yaw, 0)
+float cameraPitch();                                // radians, up positive
+float cameraFov();                                  // vertical field of view, degrees
 }  // namespace screen
 
 // ---- any entity ------------------------------------------------------------------------------
@@ -106,6 +108,11 @@ bool isDown(Handle p);                              // dead or out of a fight (t
 Handle vehicleUsing(Handle p);                      // in it, or getting in or out
 bool isKilled(Handle p);                            // dead as this build leaves them: flagged dead, or at or below down health
 bool inAnyVehicle(Handle p);                        // sitting in one now (IS_PED_IN_ANY_VEHICLE, as Freeze World uses it)
+
+// The skeleton: where its main bones are in the world right now. L and R are the ped's own sides.
+enum Bone { Head, Neck, Chest, Pelvis, UpperArmL, ForearmL, HandL, UpperArmR, ForearmR, HandR, kBones };
+bool bonesSupported(std::string* why = nullptr);    // this game build, and its bone routines are where they should be
+uint32_t bones(Handle p, Vec3 (&at)[kBones]);       // bit i: bone i was found (animals lack some); 0: no skeleton
 
 // Behaviour
 void ignoreEvents(Handle p);                        // no reacting to fear and shock events; keep our task

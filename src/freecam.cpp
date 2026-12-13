@@ -95,6 +95,7 @@ void start() {
     Ped p = game::me();
     if (!p.valid()) return;
     g_start = game::coords(p);
+    closecam::release();  // one script camera at a time
     Vector3 gp = CAM::GET_GAMEPLAY_CAM_COORD(), gr = CAM::GET_GAMEPLAY_CAM_ROT(2);
     g_pos = gp;
     g_yaw = toDeg(gr.z);
@@ -229,15 +230,16 @@ void recoverAfterReload() {
 int buildMenu() {
     int id = ui::create("Creator & Freecam", "creator_freecam");
     ui::get(id)
+        .section("Camera")
         .toggle("Ghost Observer Mode", &g_ghost,
                 "One click: freeze + invisible + everyone and police ignore you + detached freecam. Hotkey: Menu Settings > Hotkeys (F9 unless changed).",
                 [] { bool want = g_ghost; g_ghost = !want; ghost(want); })
         .toggle("Detached Freecam", &g_wantOn,
-                "Fly the camera while your character stays put. WASD move, Space/E up, Ctrl/Q down, Shift fast, Alt slow, "
-                "mouse or arrows look, Z/X zoom. Pad: left stick, triggers. Uses a script camera when one renders (EXP), "
-                "otherwise no-clip.")
-        .real("Flight Speed", &g_speed, 0.1f, 10.0f, 0.1f, "%.1fx", "Base speed 10 m/s times this. Hold to scroll fast.")
+                "Fly the camera while your character stays put. Left / Right set the speed. WASD move, Space/E up, Ctrl/Q down, "
+                "Shift faster, Alt slower, Z/X zoom.")
+        .with(&g_speed, 0.1f, 10.0f, 0.1f, "%.1fx")
         .real("FOV", &g_fov, 10.f, 120.f, 1.f, "%.0f\xC2\xB0", "Freecam field of view (Z / X while flying).")
+        .section("Position")
         .action("Move Player to Camera", "Teleport your character to where the camera is.", [] {
             Vector3 p;
             if (!position(&p)) return util::notify("Freecam is off");

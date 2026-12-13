@@ -152,9 +152,6 @@ int buildMenu() {
             }
             const std::string wn = whoName(who);
             const char* w = wn.c_str();
-            m.info(util::fmt(i18n::tr("%s Now").c_str(), w), i18n::tr("The profile the game has for this character right now, and its "
-                   "score (from -100, Psycho, to +10, Professional)."), [who] { return nowText(who); });
-            if (!ok) m.na();
             m.list(util::fmt(i18n::tr("%s's Profile").c_str(), w), &g[who].pick, names,
                    util::fmt(i18n::tr("Pick a profile and press Enter (A): %s has it at once, in the pause menu and the check-in "
                              "screen too. Irredeemable, the profile the game never takes back, is set the same way, and picking "
@@ -162,20 +159,17 @@ int buildMenu() {
                 .noWrap()
                 .onEnter([who] { applyProfile(who, g[who].pick); });
             if (!ok) m.na();
-            m.real(util::fmt(i18n::tr("%s's Score").c_str(), w), &g[who].score, kMinScore, kMaxScore, 1.f, "%.0f",
-                   i18n::tr("The exact score behind the profile, set as you change it: above -11 Professional, -41 to -11 Hardened, "
-                            "-71 to -41 Violent, -100 to -71 Psycho."), [who] { applyScore(who); });
-            if (!ok) m.na();
-            m.toggle(util::fmt(i18n::tr("Lock %s's Profile").c_str(), w), &g[who].lock,
-                     util::fmt(i18n::tr("Keeps %s's profile and score where they are now (or where you set them here) whatever you "
-                               "do in game: the game's changes are undone within a second. Off: the game moves it again as you play.").c_str(), w),
+            m.toggle(util::fmt(i18n::tr("%s's Score").c_str(), w), &g[who].lock,
+                     util::fmt(i18n::tr("The exact score behind the profile (lower is worse: -100 is the far end of Psycho). The switch locks %s's "
+                               "profile and score against the game's changes.").c_str(), w),
                      [who] {
                          if (!g[who].lock) return;
                          if (!supported()) { g[who].lock = false; return; }
                          g[who].lockScore = score(who);
                          g[who].lockCondition = condition(who);
                          util::notify("%s's profile locked on %s", whoName(who).c_str(), nameOf(pickOf(who)).c_str());
-                     });
+                     })
+                .with(&g[who].score, kMinScore, kMaxScore, 1.f, "%.0f", [who] { applyScore(who); });
             if (!ok) m.na();
         }
     };

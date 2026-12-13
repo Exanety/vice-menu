@@ -38,7 +38,6 @@ using engine::Handle;
 using engine::Vec3;
 
 // ---- palette ----------------------------------------------------------------------------------
-const char* const kColourNames[] = {"Theme Accent", "White", "Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink", "Grey"};
 const uint32_t kColours[] = {0, 0xFFFFFFFF, 0xFF4848FF, 0xFF9A2EFF, 0xFFE14AFF, 0x4CE06AFF, 0x3EE0F0FF, 0x4A90FFFF, 0xA66BFFFF, 0xFF6BC8FF, 0xA0A0A8FF};
 constexpr int kColourCount = int(sizeof(kColours) / sizeof(kColours[0]));
 
@@ -58,6 +57,7 @@ struct Settings {
     bool pedHostileOnly = false, pedDead = false, pedInVehicles = false, pedArrows = true;
     int pedDist = 100, pedMax = 15;
     int pedBox = 2;  // 0 off, 1 full, 2 corners
+    bool pedSkeleton = false;
     bool pedType = true, pedName = false, pedDistance = true, pedHealth = true, pedTracer = false, pedHead = false;
     // Vehicle ESP
     bool veh = false;
@@ -94,9 +94,11 @@ struct Settings {
     int infoPlace = 0, infoUnits = 0;
     // Style
     int textSize = 1, thick = 1, opacity = 100, tracerFrom = 0;
+    int sync = 1;  // frames the ESP is drawn ahead (sync(): the screen position the game gives is a frame old)
     bool outline = true, fade = true;
-    int colPed[PEDCAT_COUNT] = {7, 2, 1, 5, 4, 10, 6};  // Blue, Red, White, Green, Yellow, Grey, Cyan
-    int colHostile = 3, colVeh = 6, colWaypoint = 0, colCrosshair = 5, colRadar = 0;
+    // Colours: 0xRRGGBB, or -1 for the theme accent (the colour picker's rows)
+    int colPed[PEDCAT_COUNT] = {0x4A90FF, 0xFF4848, 0xFFFFFF, 0x4CE06A, 0xFFE14A, 0xA0A0A8, 0x3EE0F0};  // Blue, Red, White, Green, Yellow, Grey, Cyan
+    int colHostile = 0xFF9A2E, colVeh = 0x3EE0F0, colWaypoint = -1, colCrosshair = 0x4CE06A, colRadar = -1;
     // Recording
     bool hideCapture = false, showInClean = false;
 };
@@ -171,7 +173,7 @@ std::vector<BoolKey> boolKeys() {
         {"vis_ped", &S.ped}, {"vis_ped_hostile_only", &S.pedHostileOnly}, {"vis_ped_dead", &S.pedDead},
         {"vis_ped_in_vehicles", &S.pedInVehicles}, {"vis_ped_arrows", &S.pedArrows}, {"vis_ped_type", &S.pedType},
         {"vis_ped_name", &S.pedName}, {"vis_ped_distance", &S.pedDistance}, {"vis_ped_health", &S.pedHealth},
-        {"vis_ped_tracer", &S.pedTracer}, {"vis_ped_head", &S.pedHead},
+        {"vis_ped_tracer", &S.pedTracer}, {"vis_ped_head", &S.pedHead}, {"vis_ped_skeleton", &S.pedSkeleton},
         {"vis_veh", &S.veh}, {"vis_veh_name", &S.vehName}, {"vis_veh_distance", &S.vehDistance},
         {"vis_veh_health", &S.vehHealth}, {"vis_veh_tracer", &S.vehTracer},
         {"vis_wp", &S.wp}, {"vis_wp_distance", &S.wpDistance}, {"vis_wp_arrow", &S.wpArrow},
@@ -199,6 +201,22 @@ std::vector<BoolKey> boolKeys() {
     }
     return k;
 }
+// The colours, as 0xRRGGBB (-1: theme accent). Settings from before the colour picker kept an index into kColours
+// under the old key; load() turns those into colours.
+struct ColKey { const char* key; const char* old; int* v; };
+std::vector<ColKey> colKeys() {
+    std::vector<ColKey> k = {
+        {"vis_rgb_hostile", "vis_col_hostile", &S.colHostile}, {"vis_rgb_vehicles", "vis_col_vehicles", &S.colVeh},
+        {"vis_rgb_waypoint", "vis_col_waypoint", &S.colWaypoint}, {"vis_rgb_crosshair", "vis_col_crosshair", &S.colCrosshair},
+        {"vis_rgb_radar", "vis_col_radar", &S.colRadar},
+    };
+    static const char* const pc[PEDCAT_COUNT][2] = {{"vis_rgb_police", "vis_col_police"}, {"vis_rgb_gangs", "vis_col_gangs"},
+                                                    {"vis_rgb_civilians", "vis_col_civilians"}, {"vis_rgb_animals", "vis_col_animals"},
+                                                    {"vis_rgb_story", "vis_col_story"}, {"vis_rgb_other", "vis_col_other"},
+                                                    {"vis_rgb_bodyguards", "vis_col_bodyguards"}};
+    for (int i = 0; i < PEDCAT_COUNT; ++i) k.push_back({pc[i][0], pc[i][1], &S.colPed[i]});
+    return k;
+}
 std::vector<IntKey> intKeys() {
     std::vector<IntKey> k = {
         {"vis_ped_dist", &S.pedDist, 10, 500}, {"vis_ped_max", &S.pedMax, 1, 64}, {"vis_ped_box", &S.pedBox, 0, 2},
@@ -210,14 +228,9 @@ std::vector<IntKey> intKeys() {
         {"vis_mm_size", &S.mmSize, 50, 200},
         {"vis_info_place", &S.infoPlace, 0, 3}, {"vis_info_units", &S.infoUnits, 0, 1},
         {"vis_text_size", &S.textSize, 0, 2}, {"vis_thickness", &S.thick, 1, 4}, {"vis_opacity", &S.opacity, 20, 100},
-        {"vis_tracer_from", &S.tracerFrom, 0, 2},
-        {"vis_col_hostile", &S.colHostile, 0, kColourCount - 1}, {"vis_col_vehicles", &S.colVeh, 0, kColourCount - 1},
-        {"vis_col_waypoint", &S.colWaypoint, 0, kColourCount - 1}, {"vis_col_crosshair", &S.colCrosshair, 0, kColourCount - 1},
-        {"vis_col_radar", &S.colRadar, 0, kColourCount - 1},
+        {"vis_tracer_from", &S.tracerFrom, 0, 2}, {"vis_sync", &S.sync, 0, 4},
     };
-    static const char* const pc[PEDCAT_COUNT] = {"vis_col_police", "vis_col_gangs", "vis_col_civilians", "vis_col_animals",
-                                                  "vis_col_story", "vis_col_other", "vis_col_bodyguards"};
-    for (int i = 0; i < PEDCAT_COUNT; ++i) k.push_back({pc[i], &S.colPed[i], 0, kColourCount - 1});
+    for (const ColKey& c : colKeys()) k.push_back({c.key, c.v, -1, 0xFFFFFF});
     for (int i = 0; i < MK_COUNT; ++i) {
         static std::string names[MK_COUNT][2];
         for (int f = 0; f < 2; ++f) names[i][f] = std::string("vis_mm_") + kMmKinds[i].key + (f == 0 ? "_style" : "_icon");
@@ -421,9 +434,9 @@ double g_fpsSince = 0;
 float g_fps = 0;
 
 // ---- drawing helpers --------------------------------------------------------------------------
-uint32_t colour(int idx) {
-    if (idx <= 0 || idx >= kColourCount) return (ui::accent() & 0xFFFFFF00u) | 0xFFu;
-    return kColours[idx];
+uint32_t colour(int rgb) {
+    if (rgb < 0) return (ui::accent() & 0xFFFFFF00u) | 0xFFu;
+    return (uint32_t(rgb) << 8) | 0xFFu;
 }
 uint32_t alpha(uint32_t c, float a) {
     a = std::max(0.f, std::min(1.f, a));
@@ -473,6 +486,28 @@ void dotted(float x0, float y0, float x1, float y1, uint32_t c, float a) {
     }
 }
 
+// A line, in window pixels. The overlay only draws rectangles, so it is laid as steps along its longer side, each one
+// pixel over (longer steps on long steep lines: at most 40 per line). edge: that many pixels wider on each side.
+struct Pt { float x = 0, y = 0; };
+void line(Pt a, Pt b, int thick, int edge, uint32_t c) {
+    const float dx = b.x - a.x, dy = b.y - a.y;
+    const bool flat = std::fabs(dx) >= std::fabs(dy);
+    const float px = ui::PX(1), py = ui::PY(1);
+    // u runs along the longer side, v across it
+    int u0 = int(std::lround(flat ? a.x : a.y)), u1 = int(std::lround(flat ? b.x : b.y));
+    float v0 = flat ? a.y : a.x, v1 = flat ? b.y : b.x;
+    if (u1 < u0) { std::swap(u0, u1); std::swap(v0, v1); }
+    const int len = u1 - u0 + 1, n = std::max(1, std::min({len, 40, int(std::lround(std::fabs(v1 - v0))) + 1}));
+    const int w = thick + 2 * edge;
+    for (int i = 0; i < n; ++i) {
+        const int s = u0 + len * i / n, e = u0 + len * (i + 1) / n;
+        const float v = v0 + (v1 - v0) * (float(i) + 0.5f) / float(n);
+        const float vs = std::round(v - float(w) * 0.5f);
+        if (flat) ui::rect(float(s) * px, vs * py, float(e - s) * px, float(w) * py, c);
+        else ui::rect(vs * px, float(s) * py, float(w) * px, float(e - s) * py, c);
+    }
+}
+
 // Vertical health bar to the left of a box.
 void healthBar(float x, float y, float h, int hp, int maxHp, float a) {
     if (maxHp <= 0) return;
@@ -481,6 +516,86 @@ void healthBar(float x, float y, float h, int hp, int maxHp, float a) {
     const uint32_t c = f > 0.6f ? 0x4CE06AFF : f > 0.3f ? 0xFFE14AFF : 0xFF4848FF;
     ui::rect(x - gap - w - ui::PX(1), y - ui::PY(1), w + ui::PX(2), h + ui::PY(2), alpha(0x000000FF, 0.7f * a));
     ui::rect(x - gap - w, y + h * (1.f - f), w, h * f, alpha(c, a));
+}
+
+// ---- keeping the ESP on what it marks --------------------------------------------------------------
+// The screen position GET_SCREEN_COORD_FROM_WORLD_COORD gives is worked out with the camera of the frame the game
+// last rendered, and ViceHook's overlay shows it after that: when you turn, drive or a ped runs, the boxes trail
+// behind by about a frame. So each point is moved by how far it would move on screen in S.sync frames, from how the
+// camera and the thing itself moved since the last frame. The game's own projection stays the base; Kerosene's
+// projection (same maths as game::worldToScreen's fallback) only works out the difference.
+struct Cam { Vec3 p; float yaw = 0, pitch = 0, fov = 50; };
+Cam g_cam, g_camLead;
+bool g_camHave = false, g_lead = false;
+double g_camAt = 0;
+long g_drawFrame = 0;
+struct Seen { Vec3 p; long frame; };
+std::map<std::pair<uint64_t, uint64_t>, Seen> g_lastPos;
+
+float wrapAngle(float a) {
+    while (a > 3.14159265f) a -= 6.2831853f;
+    while (a < -3.14159265f) a += 6.2831853f;
+    return a;
+}
+
+void syncFrame() {
+    ++g_drawFrame;
+    const Cam c{engine::screen::cameraPosition(), engine::screen::cameraYaw(), engine::screen::cameraPitch(),
+                engine::screen::cameraFov()};
+    const double now = util::now();
+    const Cam prev = g_camHave && now - g_camAt < 0.25 ? g_cam : c;
+    g_cam = c;
+    g_camAt = now;
+    g_camHave = true;
+    const float k = float(S.sync), dyaw = wrapAngle(c.yaw - prev.yaw), dpitch = c.pitch - prev.pitch;
+    const Vec3 dp{c.p.x - prev.p.x, c.p.y - prev.p.y, c.p.z - prev.p.z};
+    // A cut (a new camera, a teleport) isn't motion: nothing is led then.
+    g_lead = k > 0 && std::fabs(dyaw) < 0.35f && std::fabs(dpitch) < 0.35f && std::fabs(c.fov - prev.fov) < 8.f &&
+             dp.x * dp.x + dp.y * dp.y + dp.z * dp.z < 16.f;
+    g_camLead = c;
+    if (g_lead) {
+        g_camLead.p = {c.p.x + dp.x * k, c.p.y + dp.y * k, c.p.z + dp.z * k};
+        g_camLead.yaw = c.yaw + dyaw * k;
+        g_camLead.pitch = c.pitch + dpitch * k;
+        g_camLead.fov = c.fov + (c.fov - prev.fov) * k;
+    }
+    if (g_lastPos.size() > 512) g_lastPos.clear();
+}
+
+// Where an entity will be S.sync frames on, from where it was last frame (still: where it is).
+Vec3 leadOf(const Handle& h, Vec3 p) {
+    Seen& s = g_lastPos[{h.a, h.b}];
+    const bool fresh = s.frame == g_drawFrame - 1;
+    const Vec3 last = s.p;
+    s = {p, g_drawFrame};
+    if (!g_lead || !fresh) return p;
+    const float dx = p.x - last.x, dy = p.y - last.y, dz = p.z - last.z, k = float(S.sync);
+    if (dx * dx + dy * dy + dz * dz > 9.f) return p;  // teleported, not moving
+    return {p.x + dx * k, p.y + dy * k, p.z + dz * k};
+}
+
+bool ownProject(const Cam& c, Vec3 w, float* sx, float* sy) {
+    const float cy = std::cos(c.yaw), sy0 = std::sin(c.yaw), cp = std::cos(c.pitch), sp = std::sin(c.pitch);
+    const Vec3 f{-sy0 * cp, cy * cp, sp}, r{cy, sy0, 0.f};
+    const Vec3 u{r.y * f.z - r.z * f.y, r.z * f.x - r.x * f.z, r.x * f.y - r.y * f.x};
+    const Vec3 d{w.x - c.p.x, w.y - c.p.y, w.z - c.p.z};
+    const float zf = d.x * f.x + d.y * f.y + d.z * f.z;
+    if (zf < 0.2f) return false;
+    const float th = std::tan(c.fov * 0.5f * 0.01745329252f), aspect = ui::winAspect();
+    *sx = 0.5f + (d.x * r.x + d.y * r.y + d.z * r.z) / (zf * th * aspect) * 0.5f;
+    *sy = 0.5f - (d.x * u.x + d.y * u.y + d.z * u.z) / (zf * th) * 0.5f;
+    return true;
+}
+
+// The game's screen position of w, moved on to where w (heading for lead) will be S.sync frames on.
+bool project(Vec3 w, Vec3 lead, float* x, float* y) {
+    if (!engine::screen::project(w, x, y)) return false;
+    float ax, ay, bx, by;
+    if (g_lead && ownProject(g_cam, w, &ax, &ay) && ownProject(g_camLead, lead, &bx, &by)) {
+        const float mx = bx - ax, my = by - ay;
+        if (std::fabs(mx) < 0.25f && std::fabs(my) < 0.25f) { *x += mx; *y += my; }  // never more than a sane step
+    }
+    return true;
 }
 
 void tracerOrigin(float* x, float* y) {
@@ -512,6 +627,38 @@ void edgeArrow(Vec3 p, uint32_t c, float a, const std::string& text) {
 std::string metres(float d) { return d >= 1000.f ? util::fmt("%.1f km", d / 1000.f) : util::fmt("%.0f m", d); }
 
 // ---- the parts ----------------------------------------------------------------------------------
+// A ped's bones as lines. Each line is drawn when both its ends are known and on screen, so a
+// ped half off the screen keeps the rest. at: the ped's position, mv: how far it's drawn ahead (leadOf).
+void drawSkeleton(const PedEntry& e, Vec3 at, Vec3 mv, uint32_t c, float a) {
+    using namespace engine::ped;
+    static const uint8_t kLines[][2] = {{Head, Neck}, {Neck, Chest}, {Chest, Pelvis},
+                                        {Neck, UpperArmL}, {UpperArmL, ForearmL}, {ForearmL, HandL},
+                                        {Neck, UpperArmR}, {UpperArmR, ForearmR}, {ForearmR, HandR}};
+    Vec3 w[kBones];
+    uint32_t have = bones(e.h, w);
+    if (!have) return;
+    const float sx = 1.f / ui::PX(1), sy = 1.f / ui::PY(1);
+    auto toScreen = [&](Vec3 p, Pt* o) {
+        float x, y;
+        if (!project(p, {p.x + mv.x, p.y + mv.y, p.z + mv.z}, &x, &y)) return false;
+        *o = {x * sx, y * sy};
+        return true;
+    };
+    Pt s[kBones];
+    for (int i = 0; i < kBones; ++i) {
+        if (!(have & (1u << i))) continue;
+        // A pose that isn't this ped's (it's being streamed in or out) would draw across the screen: left out.
+        if (engine::dist(w[i], at) > 4.f || !toScreen(w[i], &s[i])) have &= ~(1u << i);
+    }
+    auto both = [&](int i, int j) { return (have & (1u << i)) && (have & (1u << j)); };
+    auto pass = [&](int edge, uint32_t col) {
+        for (const auto& b : kLines)
+            if (both(b[0], b[1])) line(s[b[0]], s[b[1]], S.thick, edge, col);
+    };
+    if (S.outline) pass(1, alpha(0x000000FF, 0.6f * a));
+    pass(0, alpha(c, a));
+}
+
 void drawPeds(Vec3 me) {
     int drawn = 0;
     float ox, oy;
@@ -519,15 +666,16 @@ void drawPeds(Vec3 me) {
     for (const PedEntry& e : g_peds) {
         if (drawn >= S.pedMax) break;
         if (!ent::exists(e.h)) continue;
-        const Vec3 p = ent::position(e.h);
+        const Vec3 p = ent::position(e.h), lp = leadOf(e.h, p);
         const float d = engine::dist(p, me);
         if (d > float(S.pedDist)) continue;
         ++drawn;
         const uint32_t c = e.hostile ? colour(S.colHostile) : colour(S.colPed[e.cat]);
         const float a = baseAlpha() * (S.fade ? 1.f - 0.55f * d / float(S.pedDist) : 1.f);
+        if (S.pedSkeleton) drawSkeleton(e, p, {lp.x - p.x, lp.y - p.y, lp.z - p.z}, c, a);
         float hx, hy, fx, fy;
-        const bool headOk = engine::screen::project({p.x, p.y, p.z + 0.85f}, &hx, &hy);
-        const bool footOk = engine::screen::project({p.x, p.y, p.z - 1.0f}, &fx, &fy);
+        const bool headOk = project({p.x, p.y, p.z + 0.85f}, {lp.x, lp.y, lp.z + 0.85f}, &hx, &hy);
+        const bool footOk = project({p.x, p.y, p.z - 1.0f}, {lp.x, lp.y, lp.z - 1.0f}, &fx, &fy);
         if (!headOk || !footOk) {
             if (S.pedArrows && e.hostile) edgeArrow(p, c, a, metres(d));
             continue;
@@ -560,7 +708,8 @@ void drawVehicles(Vec3 me) {
     for (const VehEntry& e : g_vehs) {
         if (drawn >= S.vehMax) break;
         if (!ent::exists(e.h)) continue;
-        const Vec3 p = ent::position(e.h);
+        const Vec3 p = ent::position(e.h), lp = leadOf(e.h, p);
+        const Vec3 mv{lp.x - p.x, lp.y - p.y, lp.z - p.z};
         const float d = engine::dist(p, me);
         if (d > float(S.vehDist)) continue;
         ++drawn;
@@ -574,7 +723,8 @@ void drawVehicles(Vec3 me) {
         for (int i = 0; i < 8; ++i) {
             const float l = (i & 1 ? 0.5f : -0.5f) * dim[0], wv = (i & 2 ? 0.5f : -0.5f) * dim[1], z = i & 4 ? dim[2] - 0.6f : -0.6f;
             float sx, sy;
-            if (!engine::screen::project({p.x + fxv * l + rxv * wv, p.y + fyv * l + ryv * wv, p.z + z}, &sx, &sy)) continue;
+            const Vec3 corner{p.x + fxv * l + rxv * wv, p.y + fyv * l + ryv * wv, p.z + z};
+            if (!project(corner, {corner.x + mv.x, corner.y + mv.y, corner.z + mv.z}, &sx, &sy)) continue;
             ++seen;
             x0 = std::min(x0, sx); x1 = std::max(x1, sx);
             y0 = std::min(y0, sy); y1 = std::max(y1, sy);
@@ -598,7 +748,7 @@ void drawWaypoint(Vec3 me) {
     const uint32_t c = colour(S.colWaypoint);
     const float a = baseAlpha();
     float sx, sy;
-    if (engine::screen::project({w.x, w.y, w.z + 2.f}, &sx, &sy)) {
+    if (project({w.x, w.y, w.z + 2.f}, {w.x, w.y, w.z + 2.f}, &sx, &sy)) {
         // A diamond from pixel rows.
         for (int r = -7; r <= 7; ++r) {
             const float half = ui::PX(float(8 - std::abs(r)));
@@ -1049,6 +1199,11 @@ void load() {
     if (ini.load(iniPath())) {
         for (const BoolKey& b : boolKeys()) *b.v = ini.geti(b.key, *b.v ? 1 : 0) != 0;
         for (const IntKey& i : intKeys()) *i.v = std::max(i.mn, std::min(i.mx, ini.geti(i.key, *i.v)));
+        for (const ColKey& c : colKeys())  // a colour saved before the picker: its index in kColours
+            if (ini.get(c.key).empty() && !ini.get(c.old).empty()) {
+                const int idx = ini.geti(c.old, 0);
+                *c.v = idx <= 0 || idx >= kColourCount ? -1 : int(kColours[idx] >> 8);
+            }
     }
     if (S.hideCapture) ui::hideFromCapture(true);
 }
@@ -1142,6 +1297,7 @@ void draw() {
     const Handle me = engine::world::player();
     if (!me.valid()) return;
     const Vec3 at = ent::position(me);
+    if (S.veh || S.ped || S.wp) syncFrame();
     if (S.veh) drawVehicles(at);
     if (S.ped) drawPeds(at);
     if (S.wp) drawWaypoint(at);
@@ -1152,64 +1308,118 @@ void draw() {
 
 int buildMenu() {
     auto sv = [] { save(); };
-    auto colours = names(kColourNames, kColourCount);
+
+    // The look shared by every visual: on both ESP pages' Colours & Style.
+    auto styleRows = [&](ui::Menu& m) {
+        m.section("Style")
+            .list("Text Size", &S.textSize, names(kTextNames, 3), "Labels on the ESP, radar and info panel (shared by all visuals).", sv)
+            .integer("Line Thickness", &S.thick, 1, 4, 1, "%d px", "Boxes, skeletons and tracers (shared by Ped ESP and Vehicle ESP).", sv)
+            .integer("Opacity", &S.opacity, 20, 100, 5, "%d%%", "How solid everything is drawn (shared by all visuals).", sv)
+            .toggle("Outline", &S.outline, "Dark edges behind boxes and text so they read on any background (shared by all visuals).", sv)
+            .toggle("Fade With Distance", &S.fade, "Further things are drawn fainter (shared by Ped ESP and Vehicle ESP).", sv)
+            .list("Tracer Origin", &S.tracerFrom, names(kTracerNames, 3), "Where tracers start (shared by Ped ESP and Vehicle ESP).", sv)
+            .integer("ESP Sync", &S.sync, 0, 4, 1, "%d", "Keeps boxes on the peds and vehicles while you turn or move: the game "
+                     "gives their screen position a frame late, so they are drawn this many frames ahead. Raise it if boxes "
+                     "trail behind, lower it if they run ahead; 0 is off.", sv);
+    };
+    const int pedStyleM = ui::create("Colours & Style");
+    ui::get(pedStyleM)
+        .section("Colours")
+        .colour("Police", &S.colPed[POLICE], "Colour for police and law.", sv)
+        .colour("Gangs", &S.colPed[GANG], "Colour for gang members.", sv)
+        .colour("Civilians", &S.colPed[CIVIL], "Colour for ambient people and workers.", sv)
+        .colour("Animals", &S.colPed[ANIMAL], "Colour for animals.", sv)
+        .colour("Story Characters", &S.colPed[STORY], "Colour for story characters.", sv)
+        .colour("Other Peds", &S.colPed[OTHER], "Colour for everyone else.", sv)
+        .colour("Bodyguards", &S.colPed[GUARD], "Colour for your bodyguards.", sv)
+        .colour("Hostile", &S.colHostile, "Any ped fighting you, whatever its type.", sv);
+    styleRows(ui::get(pedStyleM));
+    const int vehStyleM = ui::create("Colours & Style");
+    ui::get(vehStyleM)
+        .section("Colours")
+        .colour("Vehicles", &S.colVeh, "Colour for vehicles.", sv);
+    styleRows(ui::get(vehStyleM));
 
     const int pedM = ui::create("Ped ESP");
     ui::get(pedM)
-        .toggle("Show Peds", &S.ped, "Boxes, labels and health over the peds around you that pass the filters below.", sv)
-        .integer("Max Distance", &S.pedDist, 10, 500, 10, "%d m", "Peds further away are not drawn. The game only has peds loaded within a few hundred metres, so very far settings find no more.", sv)
+        .toggle("Enable", &S.ped, "Boxes, labels and health over the peds around you that pass the filters below. Left / Right: how far.", sv)
+        .with(&S.pedDist, 10, 500, 10, "%d m", sv)
+        .section("Who")
         .integer("Max Peds Drawn", &S.pedMax, 1, 64, 1, "%d", "Only the nearest this many are drawn.", sv)
-        .toggle("Police & Law", &S.pedCat[POLICE], "Show police, security and other law peds.", sv)
-        .toggle("Gangs", &S.pedCat[GANG], "Show gang members.", sv)
-        .toggle("Civilians & Workers", &S.pedCat[CIVIL], "Show ambient people and service workers.", sv)
-        .toggle("Animals", &S.pedCat[ANIMAL], "Show animals: birds, dogs, fish and any other ped the game says isn't human.", sv)
-        .toggle("Story Characters", &S.pedCat[STORY], "Show story characters.", sv)
-        .toggle("Other Peds", &S.pedCat[OTHER], "Mission peds and people not in the lists.", sv)
-        .toggle("Your Bodyguards", &S.pedCat[GUARD], "Show the guards from the Bodyguards page.", sv)
+        .multi("Ped Types", {{"Police & Law", &S.pedCat[POLICE], "Police, security and other law peds."},
+                             {"Gangs", &S.pedCat[GANG], "Gang members."},
+                             {"Civilians & Workers", &S.pedCat[CIVIL], "Ambient people and service workers."},
+                             {"Animals", &S.pedCat[ANIMAL], "Birds, dogs, fish and any other ped the game says isn't human."},
+                             {"Story Characters", &S.pedCat[STORY], "Story characters."},
+                             {"Other Peds", &S.pedCat[OTHER], "Mission peds and people not in the lists."},
+                             {"Your Bodyguards", &S.pedCat[GUARD], "The guards from the Bodyguards page."}},
+               "Which kinds of peds get a box: police, gangs, civilians, animals, story characters...", sv)
+        .multi("Also Include", {{"Dead Peds", &S.pedDead, "Also draw dead peds."},
+                                {"Peds In Vehicles", &S.pedInVehicles, "Also draw drivers and passengers."}},
+               "Dead peds and people in vehicles.", sv)
         .toggle("Only Hostile", &S.pedHostileOnly, "Only peds fighting you.", sv)
-        .toggle("Include Dead", &S.pedDead, "Also draw dead peds.", sv)
-        .toggle("Include Peds In Vehicles", &S.pedInVehicles, "Also draw drivers and passengers.", sv)
+        .section("What You See")
         .list("Box", &S.pedBox, names(kBoxNames, 3), "A full box, corner brackets or none.", sv)
-        .toggle("Type", &S.pedType, "Police, Gang, Civilian... above the box (and \"hostile\" when fighting you).", sv)
-        .toggle("Model Name", &S.pedName, "The ped's model name, when it's in the list.", sv)
-        .toggle("Distance", &S.pedDistance, "Metres from you, beside the type.", sv)
-        .toggle("Health Bar", &S.pedHealth, "Green to red, left of the box.", sv)
-        .toggle("Tracer", &S.pedTracer, "A dotted line from the screen edge to the ped (origin in Colours & Style).", sv)
-        .toggle("Head Dot", &S.pedHead, "A dot at the head.", sv)
+        .toggle("Skeleton", &S.pedSkeleton, "The ped's spine and arms as lines, in its colour. They move with it, so you see how it leans, aims or lies.",
+                [] {
+                    std::string why;
+                    if (S.pedSkeleton && !engine::ped::bonesSupported(&why)) util::toast("Skeleton: %s", why.c_str());
+                    save();
+                })
+        .multi("Labels", {{"Type", &S.pedType, "Police, Gang, Civilian... above the box (and \"hostile\" when fighting you)."},
+                          {"Model Name", &S.pedName, "The ped's model name, when it's in the list."},
+                          {"Distance", &S.pedDistance, "Metres from you, beside the type."},
+                          {"Health Bar", &S.pedHealth, "Green to red, left of the box."},
+                          {"Tracer", &S.pedTracer, "A dotted line from the screen edge to the ped (origin in the Colours & Style tab)."},
+                          {"Head Dot", &S.pedHead, "A dot at the head."}},
+               "What's drawn with each ped: type, model name, distance, health bar, tracer, head dot.", sv)
         .toggle("Off-Screen Threat Arrows", &S.pedArrows, "Hostile peds you can't see show as a marker at the screen edge, toward them.", sv);
+    ui::get(pedM).tabList = {pedStyleM};  // Q / E: Ped ESP | Colours & Style
 
     const int vehM = ui::create("Vehicle ESP");
     ui::get(vehM)
-        .toggle("Show Vehicles", &S.veh, "Boxes and labels over the vehicles around you that pass the filters below (not yours).", sv)
-        .integer("Max Distance", &S.vehDist, 10, 500, 10, "%d m", "Vehicles further away are not drawn.", sv)
+        .toggle("Enable", &S.veh, "Boxes and labels over the vehicles around you that pass the filters below (not yours). Left / "
+                "Right: how far.", sv)
+        .with(&S.vehDist, 10, 500, 10, "%d m", sv)
+        .section("Which")
         .integer("Max Vehicles Drawn", &S.vehMax, 1, 48, 1, "%d", "Only the nearest this many are drawn.", sv)
-        .toggle("Cars, SUVs & Trucks", &S.vehCat[CARS], "Every road vehicle not listed below.", sv)
-        .toggle("Motorcycles & Bicycles", &S.vehCat[BIKES], "Two wheels.", sv)
-        .toggle("Helicopters & Planes", &S.vehCat[AIR], "Aircraft.", sv)
-        .toggle("Boats", &S.vehCat[BOATS], "Boats.", sv)
-        .toggle("Emergency & Military", &S.vehCat[EMERGENCY], "Police cars, ambulances, fire trucks, military.", sv)
-        .toggle("Trailers & Trains", &S.vehCat[TRAILERS], "Trailers, trains and carriages.", sv)
+        .multi("Vehicle Types", {{"Cars, SUVs & Trucks", &S.vehCat[CARS], "Every road vehicle not listed below."},
+                                 {"Motorcycles & Bicycles", &S.vehCat[BIKES], "Two wheels."},
+                                 {"Helicopters & Planes", &S.vehCat[AIR], "Aircraft."},
+                                 {"Boats", &S.vehCat[BOATS], "Boats."},
+                                 {"Emergency & Military", &S.vehCat[EMERGENCY], "Police cars, ambulances, fire trucks, military."},
+                                 {"Trailers & Trains", &S.vehCat[TRAILERS], "Trailers, trains and carriages."}},
+               "Which kinds of vehicles get a box: cars, bikes, aircraft, boats, emergency, trailers.", sv)
+        .section("What You See")
         .list("Box", &S.vehBox, names(kBoxNames, 3), "A full box, corner brackets or none. Sized by the kind of vehicle and turned with it.", sv)
-        .toggle("Name", &S.vehName, "The vehicle's name.", sv)
-        .toggle("Distance", &S.vehDistance, "Metres from you.", sv)
-        .toggle("Health Bar", &S.vehHealth, "The vehicle's body health.", sv)
-        .toggle("Tracer", &S.vehTracer, "A dotted line from the screen edge to the vehicle.", sv);
+        .multi("Labels", {{"Name", &S.vehName, "The vehicle's name."},
+                          {"Distance", &S.vehDistance, "Metres from you."},
+                          {"Health Bar", &S.vehHealth, "The vehicle's body health."},
+                          {"Tracer", &S.vehTracer, "A dotted line from the screen edge to the vehicle."}},
+               "What's drawn with each vehicle: name, distance, health bar, tracer.", sv);
+    ui::get(vehM).tabList = {vehStyleM};  // Q / E: Vehicle ESP | Colours & Style
 
     const int wpM = ui::create("Waypoint Marker");
     ui::get(wpM)
-        .toggle("Show Waypoint", &S.wp, "A marker in the world where your map waypoint is.", sv)
-        .toggle("Distance", &S.wpDistance, "How far away it is.", sv)
-        .toggle("Off-Screen Arrow", &S.wpArrow, "When it's behind you or off screen, a marker at the screen edge points to it.", sv);
+        .toggle("Enable", &S.wp, "A marker in the world where your map waypoint is.", sv)
+        .multi("Shows", {{"Distance", &S.wpDistance, "How far away it is."},
+                         {"Off-Screen Arrow", &S.wpArrow, "When it's behind you or off screen, a marker at the screen edge points to it."}},
+               "The distance, and an arrow at the screen edge when it's out of view.", sv)
+        .colour("Colour", &S.colWaypoint, "Colour for the waypoint marker.", sv);
 
     const int chM = ui::create("Crosshair");
     ui::get(chM)
-        .toggle("Show Crosshair", &S.ch, "Your own crosshair in the middle of the screen.", sv)
+        .toggle("Enable", &S.ch, "Your own crosshair in the middle of the screen.", sv)
+        .section("Shape")
         .list("Style", &S.chStyle, names(kChStyleNames, 5), "Dot, cross, cross with a dot, T-shape or square.", sv)
         .integer("Size", &S.chSize, 1, 30, 1, "%d px", "Arm length.", sv)
         .integer("Thickness", &S.chThick, 1, 6, 1, "%d px", "Line thickness.", sv)
         .integer("Gap", &S.chGap, 0, 16, 1, "%d px", "Space in the middle.", sv)
-        .toggle("Outline", &S.chOutline, "A dark edge so it shows on bright scenes.", sv)
-        .toggle("Only When Aiming", &S.chAiming, "Only while you aim a weapon (IS_PLAYER_FREE_AIMING, not yet verified in GTA VI).", sv).exp();
+        .section("Look")
+        .colour("Colour", &S.colCrosshair, "Colour for the crosshair.", sv)
+        .multi("Options", {{"Outline", &S.chOutline, "A dark edge so it shows on bright scenes."},
+                           {"Only Aiming", &S.chAiming, "Only while you aim a weapon.", {}, true}},
+               "A dark edge, and only while you aim.", sv);
 
     auto labels = [](const GameName* t, int n) {
         std::vector<std::string> v;
@@ -1232,6 +1442,8 @@ int buildMenu() {
                   kMmKinds[k].vehicle ? "The icon on the map. Car, Boat, Plane picks by the vehicle's type. Style's Own keeps the style's."
                                       : "The icon on the map. X is the game's dead-ped icon. Style's Own keeps the style's.", sv)
             .toggle("Pulse", &L.pulse, "The blip pulses (the game's blip_modifier_pulse_forever; not yet tested in game).", sv).exp();
+        if (k == 0) ui::get(lookM).section("Peds");
+        else if (kMmKinds[k].vehicle && !kMmKinds[k - 1].vehicle) ui::get(lookM).section("Vehicles");
         ui::get(lookM).link(kMmKinds[k].title, page, kMmKinds[k].desc, {});
         const int kk = k;
         ui::get(lookM).val([kk] {
@@ -1242,24 +1454,27 @@ int buildMenu() {
             return v;
         });
     }
-    ui::get(lookM).integer("Blip Size", &S.mmSize, 50, 200, 10, "%d%%",
+    ui::get(lookM).section("Size").integer("Blip Size", &S.mmSize, 50, 200, 10, "%d%%",
                            "Size of all of Kerosene's blips (SET_BLIP_SCALE; not yet tested in game). 100% is each style's own size.",
                            refreshed).exp();
 
     const int mmM = ui::create("Game Minimap Blips");
     ui::get(mmM)
-        .toggle("Show On Game Minimap", &S.mm,
+        .toggle("Enable", &S.mm,
                 "Puts the peds and vehicles around you on the game's own minimap and pause map, as the game's blips, "
                 "following them. Uses the Ped ESP and Vehicle ESP type filters. They are part of the game's picture: "
                 "Hide From Capture can't hide them, Clean Recording Mode takes them off.", sv).exp()
-        .toggle("Peds", &S.mmPeds, "A blip on each ped that passes the Ped ESP type filters. Peds in a vehicle show as the vehicle's blip while Vehicles is on.", sv)
-        .toggle("Vehicles", &S.mmVehicles, "A blip on each vehicle that passes the Vehicle ESP filters (not yours), coloured by its driver: police, hostile.", sv)
-        .toggle("Dead Peds", &S.mmDead, "Dead peds get the Dead look (an X) instead of disappearing.", sv)
-        .toggle("Wrecked Vehicles", &S.mmWrecks, "Destroyed vehicles get the Wrecked Vehicles look.", sv)
+        .multi("Blips For", {{"Peds", &S.mmPeds, "A blip on each ped that passes the Ped ESP type filters. Peds in a vehicle show as the vehicle's blip while Vehicles is on."},
+                             {"Vehicles", &S.mmVehicles, "A blip on each vehicle that passes the Vehicle ESP filters (not yours), coloured by its driver: police, hostile."},
+                             {"Dead Peds", &S.mmDead, "Dead peds get the Dead look (an X) instead of disappearing."},
+                             {"Wrecked Vehicles", &S.mmWrecks, "Destroyed vehicles get the Wrecked Vehicles look."}},
+               "What gets a blip: peds, vehicles, dead peds, wrecks.", sv)
+        .section("Limits")
         .toggle("Only Hostile Peds", &S.mmHostileOnly, "Only peds fighting you.", sv)
         .list("Range", &S.mmRange, names(kRangeNames, 4), "How far from you blips are kept.", sv)
         .integer("Max Ped Blips", &S.mmMaxPeds, 1, 40, 1, "%d", "The nearest this many peds get a blip.", sv)
         .integer("Max Vehicle Blips", &S.mmMaxVehs, 1, 30, 1, "%d", "The nearest this many vehicles get a blip.", sv)
+        .section("Look")
         .link("Blip Look", lookM, "Style (colour) and icon for people, police, hostile, bodyguards, dead, and each kind of vehicle.")
         .info("Blips On The Map", "How many blips Kerosene has on the game's map now.",
               [] { return S.mm ? util::fmt("%d", int(g_mm.size())) : std::string("Off"); })
@@ -1267,55 +1482,35 @@ int buildMenu() {
 
     const int radarOvM = ui::create("Overlay Radar");
     ui::get(radarOvM)
-        .toggle("Show Overlay Radar", &S.radar, "Kerosene's own square radar with the peds, vehicles and waypoint around you.", sv)
+        .toggle("Enable", &S.radar, "Kerosene's own square radar with the peds, vehicles and waypoint around you.", sv)
+        .section("Display")
         .list("Position", &S.radarPlace, names(kCornerNames, 4), "Which corner it sits in.", sv)
         .list("Size", &S.radarSize, names(kRadarSizeNames, 3), "How big it is.", sv)
         .list("Range", &S.radarRange, names(kRangeNames, 4), "Distance from the centre to the edge.", sv)
         .toggle("Turn With Camera", &S.radarRotate, "On: up is where you look. Off: north is up.", sv)
-        .toggle("Peds", &S.radarPeds, "Peds as dots, with the Ped ESP filters and colours.", sv)
-        .toggle("Vehicles", &S.radarVehicles, "Vehicles as small bars, with the Vehicle ESP filters.", sv)
-        .toggle("Waypoint", &S.radarWaypoint, "Your waypoint, held on the edge when it's out of range.", sv);
+        .section("Look")
+        .colour("Frame Colour", &S.colRadar, "Colour for the radar's edge and your marker.", sv)
+        .multi("Shows", {{"Peds", &S.radarPeds, "Peds as dots, with the Ped ESP filters and colours."},
+                         {"Vehicles", &S.radarVehicles, "Vehicles as small bars, with the Vehicle ESP filters."},
+                         {"Waypoint", &S.radarWaypoint, "Your waypoint, held on the edge when it's out of range."}},
+               "What's on the radar: peds, vehicles, your waypoint.", sv);
 
-    const int radarM = ui::create("Radar");
-    ui::get(radarM)
-        .toggle("Game Minimap Blips", &S.mm, "The peds and vehicles around you as blips on the game's own minimap and pause map.", sv).exp()
-        .link("Game Minimap Settings", mmM, "What gets a blip, how far, how many, and how they look.")
-        .toggle("Overlay Radar", &S.radar, "Kerosene's own square radar, drawn over the game.", sv)
-        .link("Overlay Radar Settings", radarOvM, "Position, size, range, rotation and what it shows.");
+    ui::get(mmM).tabName = "Game Minimap";  // Q / E: Game Minimap | Overlay Radar
+    ui::get(mmM).tabList = {radarOvM};
 
     const int infoM = ui::create("Info Panel");
     ui::get(infoM)
-        .toggle("Show Info Panel", &S.info, "A small panel with the lines below.", sv)
+        .toggle("Enable", &S.info, "A small panel with the lines below.", sv)
         .list("Position", &S.infoPlace, names(kInfoPlaceNames, 4), "Where it sits. In the radar's corner it stacks with the radar.", sv)
-        .toggle("Coordinates", &S.infoCoords, "X, Y, Z.", sv)
-        .toggle("Heading", &S.infoHeading, "Degrees and compass direction.", sv)
-        .toggle("Speed", &S.infoSpeed, "Yours, or your vehicle's.", sv)
-        .list("Speed Units", &S.infoUnits, names(kUnitNames, 2), "mph or km/h.", sv)
-        .toggle("Game Time", &S.infoTime, "The in-game clock.", sv)
-        .toggle("FPS", &S.infoFps, "Frames per second.", sv)
-        .toggle("Wanted Level", &S.infoWanted, "Your stars. EXP: the engine reads them with the player index, which the native table disputes; compare with the HUD.", sv).exp()
-        .toggle("Nearby Counts", &S.infoCounts, "Peds and vehicles within the ESP distances that pass the filters.", sv);
-
-    const int styleM = ui::create("Colours & Style");
-    ui::get(styleM)
-        .list("Text Size", &S.textSize, names(kTextNames, 3), "Labels on the ESP, radar and info panel.", sv)
-        .integer("Line Thickness", &S.thick, 1, 4, 1, "%d px", "Boxes and tracers.", sv)
-        .integer("Opacity", &S.opacity, 20, 100, 5, "%d%%", "How solid everything is drawn.", sv)
-        .toggle("Outline", &S.outline, "Dark edges behind boxes and text so they read on any background.", sv)
-        .toggle("Fade With Distance", &S.fade, "Further things are drawn fainter.", sv)
-        .list("Tracer Origin", &S.tracerFrom, names(kTracerNames, 3), "Where tracers start.", sv)
-        .list("Police", &S.colPed[POLICE], colours, "Colour for police and law.", sv)
-        .list("Gangs", &S.colPed[GANG], colours, "Colour for gang members.", sv)
-        .list("Civilians", &S.colPed[CIVIL], colours, "Colour for ambient people and workers.", sv)
-        .list("Animals", &S.colPed[ANIMAL], colours, "Colour for animals.", sv)
-        .list("Story Characters", &S.colPed[STORY], colours, "Colour for story characters.", sv)
-        .list("Other Peds", &S.colPed[OTHER], colours, "Colour for everyone else.", sv)
-        .list("Bodyguards", &S.colPed[GUARD], colours, "Colour for your bodyguards.", sv)
-        .list("Hostile", &S.colHostile, colours, "Any ped fighting you, whatever its type.", sv)
-        .list("Vehicles", &S.colVeh, colours, "Colour for vehicles.", sv)
-        .list("Waypoint", &S.colWaypoint, colours, "Colour for the waypoint marker.", sv)
-        .list("Crosshair", &S.colCrosshair, colours, "Colour for the crosshair.", sv)
-        .list("Radar Frame", &S.colRadar, colours, "Colour for the radar's edge and your marker.", sv);
+        .multi("Lines", {{"Coordinates", &S.infoCoords, "X, Y, Z."},
+                         {"Heading", &S.infoHeading, "Degrees and compass direction."},
+                         {"Speed", &S.infoSpeed, "Yours, or your vehicle's."},
+                         {"Game Time", &S.infoTime, "The in-game clock."},
+                         {"FPS", &S.infoFps, "Frames per second."},
+                         {"Nearby Counts", &S.infoCounts, "Peds and vehicles within the ESP distances that pass the filters."},
+                         {"Wanted Level", &S.infoWanted, "Your stars.", {}, true}},
+               "What the panel shows: coordinates, heading, speed, game time, FPS, nearby counts.", sv)
+        .list("Speed Units", &S.infoUnits, names(kUnitNames, 2), "mph or km/h.", sv);
 
     const int recM = ui::create("Recording & Capture");
     ui::get(recM)
@@ -1336,20 +1531,15 @@ int buildMenu() {
 
     const int id = ui::create("Visuals");
     ui::get(id)
-        .link("Ped ESP", pedM, "Boxes, type, name, distance, health and tracers over the peds you choose.")
+        .section("ESP")
+        .link("Ped ESP", pedM, "Boxes, skeletons, type, name, distance, health and tracers over the peds you choose.")
         .link("Vehicle ESP", vehM, "Boxes, names and distance over the vehicles you choose.")
         .link("Waypoint Marker", wpM, "Your map waypoint in the world, with distance.")
+        .section("On Screen")
         .link("Crosshair", chM, "Your own crosshair: style, size, gap, colour.")
-        .link("Radar", radarM, "Peds and vehicles on the game's own minimap as blips, and Kerosene's overlay radar.")
+        .link("Radar", mmM, "Peds and vehicles on the game's own minimap as blips, and Kerosene's overlay radar (Q / E).")
         .link("Info Panel", infoM, "Coordinates, heading, speed, game time, FPS.")
-        .link("Colours & Style", styleM, "Colours by type, text size, thickness, opacity.")
-        .link("Recording & Capture", recM, "Hide From Capture, and visuals in Clean Recording Mode.")
-        .action("Turn All Visuals Off", "Switches every visual off (your settings stay).", [] {
-            const bool cap = S.hideCapture;
-            reset();
-            if (cap) { S.hideCapture = true; ui::hideFromCapture(true); save(); }  // capture choice isn't a visual
-            util::notify("Visuals off");
-        });
+        .link("Recording & Capture", recM, "Hide From Capture, and visuals in Clean Recording Mode.");
     return id;
 }
 

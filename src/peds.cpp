@@ -17,6 +17,7 @@
 #include "kerosene.h"
 
 #include <algorithm>
+#include <set>
 
 namespace peds {
 namespace {
@@ -48,7 +49,7 @@ const Character kCharacters[] = {
     {0xD22B5422u, nullptr}, {0x032E1164u, nullptr}, {0x187E483Au, nullptr}, {0x275465E6u, nullptr},
     {0x507456D5u, nullptr}, {0x72516FA9u, nullptr},
 };
-std::string charName(const Character& c) { return c.name ? i18n::name("category", c.name, c.name) : util::fmt("Character 0x%08X", c.hash); }
+std::string charName(const Character& c) { return c.name ? i18n::name("category", c.name, c.name) : util::fmt("0x%08X", c.hash); }
 
 bool shown(const models::Model& m) { return m.state >= 0 || g_showRejected; }
 
@@ -400,14 +401,11 @@ std::string label(const models::Model& m) {
 }
 void addModelItems(ui::Menu& menu, const std::vector<int>& idx, const std::string& filter) {
     auto& all = models::list(models::PEDS);
-    std::string f = util::lower(filter);
     std::vector<uint64_t> seen;
     for (int i : idx) {
         const models::Model& m = all[size_t(i)];
         if (!shown(m)) continue;
-        if (!f.empty() && util::lower(m.name).find(f) == std::string::npos && util::lower(label(m)).find(f) == std::string::npos &&
-            util::lower(i18n::name("ped", m.name, label(m))).find(f) == std::string::npos)
-            continue;
+        if (!filter.empty() && models::fit(filter, i18n::name("ped", m.name, label(m)), m.name) < 0 && models::fit(filter, label(m), m.name) < 0) continue;
         if (std::find(seen.begin(), seen.end(), m.key) != seen.end()) continue;
         seen.push_back(m.key);
         uint64_t key = m.key;
@@ -422,11 +420,54 @@ void addModelItems(ui::Menu& menu, const std::vector<int>& idx, const std::strin
     }
 }
 
+// What the typing boxes list while you type, the best match first (as in vehicles.cpp). menuId -1: Spawn by Model Name.
+ui::Suggestions liveModels(const std::vector<int>& pool, const std::string& typed, int menuId) {
+    struct Match { int rank; std::string name; const models::Model* m; };
+    std::vector<Match> found;
+    std::set<uint64_t> seen;
+    auto& all = models::list(models::PEDS);
+    bool exact = false;
+    for (int i : pool) {
+        if (i < 0 || i >= int(all.size()) || all[size_t(i)].state < 0) continue;
+        const models::Model& m = all[size_t(i)];
+        const std::string own = label(m), name = i18n::name("ped", m.name, own);
+        int rank = models::fit(typed, name, m.name);
+        if (rank < 0 && name != own) rank = models::fit(typed, own, m.name);
+        if (rank < 0 || !seen.insert(m.key).second) continue;
+        exact = exact || util::lower(typed) == util::lower(m.name);
+        found.push_back({rank, name, &m});
+    }
+    std::stable_sort(found.begin(), found.end(), [](const Match& a, const Match& b) { return a.rank != b.rank ? a.rank < b.rank : a.name < b.name; });
+    const bool spawn = menuId < 0 || g_spawnHere;
+    ui::Suggestions s;
+    s.group = "Peds", s.icon = "peds", s.verb = spawn ? "spawn" : "become";
+    s.rows.reserve(found.size());
+    for (const Match& f : found) {
+        const std::string cat = isAnimalCategory(f.m->category) ? "Animals" : f.m->category, category = i18n::name("category", cat, cat);
+        const bool plain = util::lower(f.name) == util::lower(models::prettyName(f.m->name));
+        s.rows.push_back({f.name, plain ? category : category + "  \xC2\xB7  " + f.m->name, [key = f.m->key, name = f.name, spawn, menuId, typed] {
+                              if (menuId >= 0) { ui::get(menuId).filter = typed; ui::refresh(); }
+                              if (spawn) spawnBeside(key, name); else become(key, name);
+                          }});
+    }
+    if (menuId < 0) { if (!exact) s.typed = util::fmt(i18n::tr("Spawn \"%s\" exactly as typed").c_str(), typed.c_str()); }
+    else if (!found.empty()) s.typed = util::fmt(i18n::tr("Show all %d in the menu").c_str(), int(found.size())), s.typedVerb = "show";
+    return s;
+}
+std::vector<int> everyModel() {
+    std::vector<int> all(models::list(models::PEDS).size());
+    for (size_t i = 0; i < all.size(); ++i) all[i] = int(i);
+    return all;
+}
+
 void search(int menuId) {
+    std::vector<int> pool = everyModel();
+    const auto& cats = models::categories(models::PEDS);
+    if (menuId == g_catMenu) pool = g_cat == -1 ? g_pick : g_cat >= 0 && g_cat < int(cats.size()) ? cats[size_t(g_cat)].items : pool;
     ui::textInput("Search peds (part of a model name):", ui::get(menuId).filter, [menuId](const std::string& s) {
         ui::get(menuId).filter = s;
         ui::refresh();
-    });
+    }, [menuId, pool](const std::string& typed) { return liveModels(pool, typed, menuId); });
 }
 
 }  // namespace
@@ -524,48 +565,54 @@ int buildMenu() {
     buildSavedLooks();
 
     ui::get(id)
+        .section("Peds")
         .link("Ped Spawner", g_spawnMenu, "Spawn any ped in front of you: every category in the list, from story characters to animals.")
         .link("Model Changer", changer, "Become any ped the game accepts: story characters, police, gangs, animals and more.")
         .link("Story Characters", g_charMenu, "Jason, Lucia and the other persistent story characters.")
-        .action("Play as Nearest NPC", "Take over the person you face within 10 m (else the nearest), on foot (only the street's own people: not "
-                "story characters or a story scene's cast, your bodyguards or animals): they come to where you stand and you play as them, with their own clothes. Restore "
-                "Original Character brings you back, and they stay in the world. Also in NPC Inspector: Play As Selected Ped.", [] {
-            bool mission = false;
-            const Ped p = nearestPlayable(&mission);
-            if (!p.valid()) return util::notify(mission ? "Everyone near you is part of a story scene: use Copy Nearest NPC to become one"
-                                                        : "Nobody on foot within 10 m to play as");
-            playAs(p);
-        })
-        .action("Copy Nearest NPC", "Become a copy of the person you face within 10 m (else the nearest): their model, in the clothes they wear. "
-                "It works on anyone, the people of a story scene too (who can't be taken over); the person stays where they "
-                "are. Restore Original Character brings you back.", [] {
-            if (g_copying) return util::notify("Still copying: a moment");
-            const Ped p = nearestPerson();
-            if (!p.valid()) return util::notify("Nobody within 10 m to copy");
-            g_copying = true;
-            if (!jobs::post("Copying an NPC", [p] { wardrobe::becomeCopyOf(p); g_copying = false; ui::refresh(); }))
-                g_copying = false;
-        })
         .link("Saved NPCs", g_savedNpcsMenu, util::fmt("Save the person you face with their exact outfit, then spawn them again or "
-              "become them whenever you like. %d slots, kept between game sessions.", wardrobe::kSavedNpcs))
-        .val([] { return util::fmt("%d / %d", savedNpcCount(), wardrobe::kSavedNpcs); })
+            "become them whenever you like. %d slots, kept between game sessions.", wardrobe::kSavedNpcs)).val([] { return util::fmt("%d / %d", savedNpcCount(), wardrobe::kSavedNpcs); })
         .link("Saved Character Looks", g_savedLooksMenu, util::fmt("Looks you starred (Right on a look in Character Looks): spawn "
-              "that model in that look, or become it. Up to %d, kept between game sessions.", kMaxSavedLooks))
-        .val([] { readSavedLooks(); return util::fmt("%zu", g_savedLooks.size()); })
-        .exp()
+            "that model in that look, or become it. Up to %d, kept between game sessions.", kMaxSavedLooks)).val([] { readSavedLooks(); return util::fmt("%zu", g_savedLooks.size()); }).exp()
+        .section("Your Character")
+        .acts("Nearest NPC", {
+            {"Play As Them", "Take over the person you face within 10 m (else the nearest), on foot (only the street's own people: not "
+             "story characters or a story scene's cast, your bodyguards or animals): they come to where you stand and you play as them, with their own clothes. Restore "
+             "Original Character brings you back, and they stay in the world. Also in NPC Inspector: Play As Selected Ped.",
+             [] {
+                 bool mission = false;
+                 const Ped p = nearestPlayable(&mission);
+                 if (!p.valid()) return util::notify(mission ? "Everyone near you is part of a story scene: use Become a Copy instead"
+                                                             : "Nobody on foot within 10 m to play as");
+                 playAs(p);
+             }},
+            {"Become a Copy", "Become a copy of the person you face within 10 m (else the nearest): their model, in the clothes they wear. "
+             "It works on anyone, the people of a story scene too (who can't be taken over); the person stays where they "
+             "are. Restore Original Character brings you back.",
+             [] {
+                 if (g_copying) return util::notify("Still copying: a moment");
+                 const Ped p = nearestPerson();
+                 if (!p.valid()) return util::notify("Nobody within 10 m to copy");
+                 g_copying = true;
+                 if (!jobs::post("Copying an NPC", [p] { wardrobe::becomeCopyOf(p); g_copying = false; ui::refresh(); }))
+                     g_copying = false;
+             }}},
+            "Take over the person you face, or become a copy of them.")
         .action("Restore Original Character", "Back to your own story character, where you're standing now (beside the NPC, "
-                "when you were playing as one).", [] {
+            "when you were playing as one).", [] {
             jobs::post("Restoring your character", [] {
                 if (!game::transformed()) return util::notify("You're already your own character");
                 util::notify(game::restoreOriginal() ? "You're yourself again" : "Couldn't switch back (ViceHook.log)");
             });
-        })
+        });
+    closecam::row(ui::get(id));
+    ui::get(id)
         .info("Current Model", "The model you're playing as.", [] { return nameOf(game::modelOf(game::me())); });
 
     auto fillCategories = [](ui::Menu& m, bool spawn) {
         m.link("Search All Peds", g_searchMenu, spawn ? "Find a ped by name and spawn it." : "Find a ped model by name.", [spawn] {
              g_spawnHere = spawn;
          });
+        if (!spawn) m.section("Categories");  // the spawner page has its own heading above the search
         auto& cats = models::categories(models::PEDS);
         auto& all = models::list(models::PEDS);
         bool animalsListed = false;
@@ -594,51 +641,44 @@ int buildMenu() {
              })
                 .val([n] { return util::fmt("%d", n); });
         }
-        m.toggle("Show Rejected Models", &g_showRejected, "Also list names the game rejected (they can't be used).", [] { ui::refresh(); })
-            .info("Models Checked", "Every name is checked against the running game in the background; rejected ones are hidden.",
-                  [] { return util::fmt("%d accepted / %d checked / %zu listed", models::accepted(models::PEDS), models::checked(models::PEDS),
-                                        models::list(models::PEDS).size()); });
+        m.section("Options");
+        m.toggle("Show Rejected Models", &g_showRejected, "Also list names the game rejected (they can't be used).", [] { ui::refresh(); });
     };
 
     ui::get(g_spawnMenu).rebuild = [fillCategories](ui::Menu& m) {
-        m.toggle("Despawn Previous", &g_despawnPrev, "Delete the last ped this spawner made when you spawn the next one.")
-            .link("Clothing", wardrobe::pedClothingMenu(),
-                  "Dress the ped you spawned last: any piece from the catalog, what it wears, Take Off Everything, Put Clothes Back, outfits.",
-                  [] { pruneSpawned(); if (game::exists(g_last)) { npc::select(g_last); wardrobe::pedClothingFor(g_last, ""); } })
-            .exp()
-            .action("Delete Last Spawned", "Remove the last ped this spawner made.", [] {
-                pruneSpawned();
-                if (!game::exists(g_last)) return util::notify("Nothing to delete");
-                const std::string name = g_lastName;
-                deleteSpawned(g_last);
-                pruneSpawned();
-                util::notify("Deleted %s", name.c_str());
-            })
-            .val([] {
-                pruneSpawned();
-                return game::exists(g_last) ? g_lastName : std::string();
-            })
-            .action("Delete All Spawned", "Remove every ped this spawner made that is still in the world.", [] {
-                pruneSpawned();
-                const int n = int(g_spawned.size());
-                for (Ped p : g_spawned) deleteSpawned(p);
-                g_spawned.clear();
-                g_last = Ped{};
-                util::notify(n ? "Deleted %d spawned peds" : "No spawned peds to delete", n);
-            })
-            .val([] {
-                pruneSpawned();
-                return g_spawned.empty() ? std::string() : util::fmt("%d", int(g_spawned.size()));
-            })
-            .action("Spawn by Model Name...",
-                    "Type an internal model name (e.g. a_c_shark), or a 64-bit key (0x...).", [] {
-                        ui::textInput("Model name or 0x key:", "", [](const std::string& typed) {
-                            std::string s = util::trim(typed);
-                            if (s.empty()) return;
-                            bool hex = s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
-                            spawnBeside(hex ? strtoull(s.c_str() + 2, nullptr, 16) : util::modelKey(s), s);
-                        });
-                    });
+        m
+        .action("Spawn by Model Name...", "Type part of a name (e.g. shark) and pick from the peds it lists. One that isn't listed: its exact model name, "
+            "or a 64-bit key (0x...).", [] {
+            ui::textInput("Model name or 0x key:", "", [](const std::string& typed) {
+                std::string s = util::trim(typed);
+                if (s.empty()) return;
+                bool hex = s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
+                spawnBeside(hex ? strtoull(s.c_str() + 2, nullptr, 16) : util::modelKey(s), s);
+            }, [pool = everyModel()](const std::string& typed) { return liveModels(pool, typed, -1); });
+        })
+        .toggle("Despawn Previous", &g_despawnPrev, "Delete the last ped this spawner made when you spawn the next one.")
+        .acts("Delete Spawned", {
+            {"Last One", "Remove the last ped this spawner made.",
+             [] {
+                 pruneSpawned();
+                 if (!game::exists(g_last)) return util::notify("Nothing to delete");
+                 const std::string name = g_lastName;
+                 deleteSpawned(g_last);
+                 pruneSpawned();
+                 util::notify("Deleted %s", name.c_str());
+             }},
+            {"All of Them", "Remove every ped this spawner made that is still in the world.",
+             [] {
+                 pruneSpawned();
+                 const int n = int(g_spawned.size());
+                 for (Ped p : g_spawned) deleteSpawned(p);
+                 g_spawned.clear();
+                 g_last = Ped{};
+                 util::notify(n ? "Deleted %d spawned peds" : "No spawned peds to delete", n);
+             }}},
+            "Removes the peds this spawner made.")
+        .link("Clothing", wardrobe::pedClothingMenu(), "Dress the ped you spawned last: any piece from the catalog, what it wears, Take Off Everything, Put Clothes Back, outfits.", [] { pruneSpawned(); if (game::exists(g_last)) { npc::select(g_last); wardrobe::pedClothingFor(g_last, ""); } }).exp()
+            .section("Categories");
         fillCategories(m, true);
     };
 
@@ -687,10 +727,13 @@ int buildMenu() {
                 .val([n] { return util::fmt("%d", n); });
         };
         static const char* const kClasses[] = {"Mammals", "Birds", "Reptiles", "Fish", "Amphibians", "Crustaceans & Insects"};
+        m.section("By Class");
         for (const char* c : kClasses) row(c, 1, c, "%d animals.");
+        m.section("By Habitat");
         row("Land", 2, "Land", "%d animals that live on land.");
         row("Water", 2, "Water", "%d animals that live in the water: become one in the water.");
         row("Sky", 2, "Sky", "%d birds and bats that fly.");
+        m.section("More");
         row("All Animals", 0, "", "%d animals, A to Z.");
         m.link("Animal Controls", g_animalCtlMenu, i18n::tr("Attack, jump, call and fly when you're an animal: keys, pad and buttons."));
     };
@@ -708,15 +751,15 @@ int buildMenu() {
     for (const Character& c : kCharacters) {
         const Character cc = c;
         const std::string nm = charName(c);
-        ch.action("Spawn " + nm, "Spawn this story character next to you (only while the game has the character loaded).", [cc, nm] {
+        ch.acts(nm, {{"Bring Here", "Brings this story character next to you (only while the game has the character loaded).", [cc, nm] {
               jobs::post(("Spawning " + nm).c_str(), [cc, nm] {
                   Ped p = characterPed(cc);
                   if (!game::exists(p)) return util::notify("%s isn't available at this point of the story", nm.c_str());
                   game::teleport(p, game::offset(game::me(), 0.f, 2.5f, 0.f));
                   util::notify("%s is here", nm.c_str());
               });
-          }).exp();
-        ch.action("Become " + nm, "Switch your model to this character's model.", [cc, nm] {
+          }},
+          {"Become", "Switch your model to this character's model.", [cc, nm] {
               jobs::post(("Becoming " + nm).c_str(), [cc, nm] {
                   Ped p = characterPed(cc);
                   uint64_t key = game::exists(p) ? game::modelOf(p) : 0;
@@ -724,7 +767,7 @@ int buildMenu() {
                   if (game::setPlayerModel(key)) becameNote(nm);
                   else util::notify("The game didn't switch to %s", nm.c_str());
               });
-          }).exp();
+          }}}, "Bring this story character to you, or become them.").exp();
     }
 
     return id;

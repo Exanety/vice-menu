@@ -478,6 +478,7 @@ void rows(ui::Menu& m) {
             if (!controlling()) return i18n::tr("not an animal");
             return g_label + (g_bird ? " (" + i18n::tr("flies") + ")" : g_water ? " (" + i18n::tr("swims") + ")" : "");
         })
+        .section("Moves")
         .action(i18n::tr("Attack"), i18n::tr("Lunge at the ped in front of you and bite, claw or ram it (R / pad B)."), [] {
             if (!controlling()) return util::notify(i18n::tr("Become an animal in Peds first").c_str());
             attack();

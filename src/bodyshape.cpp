@@ -1647,6 +1647,75 @@ bool supported(std::string* why) {
     return false;
 #endif
 }
+
+// ---- the bones of any ped (Ped ESP's skeletons) ----------------------------------------------
+// Read only: nothing is hooked or written. The names are the game's own (their hashes are constants all over its
+// code). A bone's index belongs to the rig, so it's looked up once per ped and again every second or when the ped's
+// skeleton changes; the position is read every frame from the pose the game last made.
+#if defined(_WIN32) && defined(_MSC_VER)
+namespace {
+const char* const kEspBones[engine::ped::kBones][2] = {
+    {"skel_head", nullptr}, {"skel_neck0", "skel_neck1"}, {"skel_spine3", "skel_spine2"}, {"skel_pelvis", "skel_root"},
+    {"skel_l_upperarm", nullptr}, {"skel_l_forearm", nullptr}, {"skel_l_hand", nullptr},
+    {"skel_r_upperarm", nullptr}, {"skel_r_forearm", nullptr}, {"skel_r_hand", nullptr}};
+struct PedRig { uintptr_t skel = 0; uint32_t n0 = 0, count = 0; double until = 0; int bone[engine::ped::kBones]; };
+std::map<std::pair<uint64_t, uint64_t>, PedRig> g_rigs;
+}  // namespace
+
+bool bonesSupported(std::string* why) {
+    static int ok = 0;
+    if (!ok) {
+        ok = -1;
+        if (check()) {
+            ok = 1;
+            for (const Sig& s : kPoseSigs)
+                if ((s.rva == kBoneIndex || s.rva == kWorldPos) && !sigOk(s)) ok = -1;
+            if (ok < 0) util::log("skeletons: the game's bone routines aren't where 1.0.2.1 has them");
+        }
+    }
+    if (ok < 0 && why) *why = g_why.empty() ? "the game's bone routines aren't where 1.0.2.1 has them" : g_why;
+    return ok > 0;
+}
+
+uint32_t bones(const Ped& p, engine::Vec3 (&at)[engine::ped::kBones]) {
+    if (!bonesSupported()) return 0;
+    Skel s;
+    if (!openSkel(uintptr_t(metaped::pedObject(p)), s)) return 0;
+    const double now = util::now();
+    if (g_rigs.size() > 256) g_rigs.clear();
+    PedRig& r = g_rigs[{p.a, p.b}];
+    if (r.skel != s.obj || r.n0 != s.n0 || r.count != s.count || now >= r.until) {
+        r.skel = s.obj, r.n0 = s.n0, r.count = s.count, r.until = now + 1.0;
+        for (int i = 0; i < engine::ped::kBones; ++i) {
+            r.bone[i] = boneIndex(s.obj, kEspBones[i][0]);
+            if (r.bone[i] < 0 && kEspBones[i][1]) r.bone[i] = boneIndex(s.obj, kEspBones[i][1]);
+            if (r.bone[i] >= int(s.count)) r.bone[i] = -1;
+        }
+    }
+    uint32_t have = 0;
+    for (int i = 0; i < engine::ped::kBones; ++i) {
+        float w[3];
+        if (r.bone[i] < 0 || !worldPos(s.obj, r.bone[i], w)) continue;
+        at[i] = {w[0], w[1], w[2]};
+        have |= 1u << i;
+    }
+    static bool said = false;  // once, for checking in game (ViceHook.log)
+    if (!said && have) {
+        said = true;
+        const engine::Vec3 c = toVec3(game::coords(p)), q = at[engine::ped::Pelvis];
+        util::log("skeletons: first ped: bones found %05X of %05X, hips %.2f m from its position (%d of %u bones posed)", have,
+                  (1u << engine::ped::kBones) - 1, engine::dist(c, q), s.n, s.count);
+    }
+    return have;
+}
+#else
+bool bonesSupported(std::string* why) {
+    if (why) *why = "needs game build 1.0.2.1";
+    return false;
+}
+uint32_t bones(const Ped&, engine::Vec3 (&)[engine::ped::kBones]) { return 0; }
+#endif
+
 void simSet(bool on, int who) {
     g_simOn = on;
     g_simWho = who == JASON ? JASON : LUCIA;

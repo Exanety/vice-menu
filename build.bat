@@ -85,7 +85,7 @@ echo.
 echo Built build\Kerosene.asi
 echo.
 echo To play it: copy build\Kerosene.asi, and the contents of data\ as a folder named Kerosene,
-echo into your mods folder next to ViceHook.dll. release.bat makes the ready-to-install zip.
+echo into your mods folder next to ViceHook.dll.
 goto done
 
 :fail

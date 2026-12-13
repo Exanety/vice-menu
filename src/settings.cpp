@@ -53,14 +53,21 @@ void load() {
     s.x = std::max(0.f, std::min(0.75f, ini.getf("menu_x", s.x)));
     s.y = std::max(0.f, std::min(0.40f, ini.getf("menu_y", s.y)));
     s.width = std::max(0.20f, std::min(0.34f, ini.getf("menu_width", s.width)));
+    // VICE 1:1 layout: a menu still at the old default spot and size moves to the design demo's (5% / 4%, 27% wide)
+    // (layout 2: 451 px wide at 1080p, 23.5%; the first 1:1 build was 27%, too wide in game)
+    if (ini.geti("vice_layout", 0) < 2) {
+        if (std::abs(s.x - 0.030f) < 0.002f && std::abs(s.y - 0.070f) < 0.002f) { s.x = 97.f / 1920.f; s.y = 44.2f / 1080.f; }
+        if (std::abs(s.width - 0.245f) < 0.002f || std::abs(s.width - 516.4f / 1920.f) < 0.002f) s.width = 451.f / 1920.f;
+    }
     ui::reloadThemes();
     s.accent = std::max(0, std::min(ui::themeCount() - 1, ini.geti("accent", s.accent)));
     if (int t = ui::themeByFile(ini.get("theme_file")); t >= 0) s.accent = t;  // custom themes are kept by file name
-    // The 2026 holiday edition starts in the Christmas theme once; a theme picked after that is kept.
-    if (!ini.geti("holiday_2026", 0)) s.accent = ui::kChristmasAccent;
+    // VICE starts in Neon Pink once (the built-in themes were renumbered); a theme picked after that is kept.
+    if (!ini.geti("vice_theme", 0)) s.accent = 0;
     s.showLogo = ini.geti("show_logo", s.showLogo) != 0;
     s.snow = ini.geti("snow", s.snow) != 0;
     s.showHints = ini.geti("show_hints", s.showHints) != 0;
+    s.keybindsList = ini.geti("keybinds_list", s.keybindsList) != 0;
     s.pricedown = ini.geti("pricedown_headings", s.pricedown) != 0;
     s.textNudge = std::max(-0.3f, std::min(0.3f, ini.getf("text_nudge", s.textNudge)));
     s.experimental = ini.geti("experimental", s.experimental) != 0;
@@ -97,10 +104,12 @@ void save() {
     ini.setf("menu_width", s.width);
     ini.seti("accent", s.accent);
     ini.set("theme_file", ui::themeFile(s.accent));
-    ini.seti("holiday_2026", 1);
+    ini.seti("vice_theme", 1);
+    ini.seti("vice_layout", 2);
     ini.seti("show_logo", s.showLogo);
     ini.seti("snow", s.snow);
     ini.seti("show_hints", s.showHints);
+    ini.seti("keybinds_list", s.keybindsList);
     ini.seti("pricedown_headings", s.pricedown);
     ini.set("language", s.language.empty() ? "en-US" : s.language);
     ini.setf("text_nudge", s.textNudge);
@@ -127,44 +136,40 @@ int buildMenu() {
     auto persist = [] { save(); };
 
     ui::get(id)
+        .section("Place & Size")
         .real("Position X", &s.x, 0.0f, 0.75f, 0.005f, "%.3f", "Horizontal position (0 = left edge). Saved automatically.", persist)
         .real("Position Y", &s.y, 0.0f, 0.40f, 0.005f, "%.3f", "Vertical position (0 = top edge).", persist)
         .real("Menu Width", &s.width, 0.20f, 0.34f, 0.005f, "%.3f", "Width as a fraction of the screen.", persist)
+        .real("Text Vertical Nudge", &s.textNudge, -0.30f, 0.30f, 0.02f, "%+.2f", "Raise or lower text inside its rows if it sits off-centre on your setup.", persist)
+        .section("Look")
         .list("Accent Color", &s.accent, accents, "Neon accent for the selection bar, sliders and gradients. Christmas (Limited) adds a red and green banner, falling snow and a candy-cane title bar. "
-              "Custom themes: drop a .ini file in Kerosene\\themes and it's listed here (see themes\\README.txt). "
-              "A theme file you're editing is re-read as soon as you save it.", persist)
-        .action("Reload Themes", "Re-scan Kerosene\\themes for theme files (also done every time the menu opens).", [] {
-            int n = ui::reloadThemes();
-            util::notify("%d custom theme%s found", n, n == 1 ? "" : "s");
-        })
-        .toggle("Show Logo Banner", &s.showLogo, "The Kerosene banner (Kerosene\\banner.png) in the header, or the drawn wordmark.", persist)
-        .toggle("Snow", &s.snow, "Falling snow in the banner on the Christmas theme (and custom themes with snow=1). Off: the menu is completely still while you aren't moving through it.", persist)
-        .toggle("Footer Key Hints", &s.showHints, "Show the controls under the menu.", persist)
-        .toggle("Pricedown Headings", &s.pricedown, "Page titles in the GTA Pricedown font. Off: the overlay's Segoe UI.", persist)
+            "Custom themes: drop a .ini file in Kerosene\\themes and it's listed here (see themes\\README.txt). "
+            "A theme file you're editing is re-read as soon as you save it.", persist)
+        .multi("Show", {
+            {"Logo Banner", &s.showLogo, "The banner picture (Kerosene\\banner.png) in the header, or the drawn wordmark."},
+            {"Keybinds List", &s.keybindsList, "Your hotkeys on screen, with a switch showing what each one has on."},
+            {"Key Hints", &s.showHints, "The controls under the menu."},
+            {"Pricedown Font", &s.pricedown, "Page titles in the GTA Pricedown font. Off: the overlay's Segoe UI."},
+            {"Snow", &s.snow, "Falling snow in the banner on the Christmas theme (and custom themes with snow=1)."}},
+            "The banner, the keybinds list, key hints, the GTA font, and snow.", persist)
         .list("Language", &g_languageChoice, i18n::languages(), "Saved to settings.ini; reload the plugin for the new language to take effect.", [] {
             ui::settings.language = g_languageChoice == 1 ? "zh-CN" : "en-US";
             save();
             util::notify("Language saved: %s. Reload Kerosene to apply it.", ui::settings.language.c_str());
         })
-        .real("Text Vertical Nudge", &s.textNudge, -0.30f, 0.30f, 0.02f, "%+.2f", "Raise or lower text inside its rows if it sits off-centre on your setup.", persist)
-        .toggle("Experimental Options", &s.experimental,
-                "EXP options are built on natives whose GTA VI arguments aren't confirmed in game yet. Off: they're locked.", persist)
-        .toggle("Clean Recording Mode", &s.cleanMode,
-                "For OBS: while the menu is closed, Kerosene draws nothing (no marker, freecam bar or notifications). Hotkey: see Hotkeys.")
+        .section("Behaviour")
+        .toggle("Experimental Options", &s.experimental, "EXP options are built on natives whose GTA VI arguments aren't confirmed in game yet. Off: they're locked.", persist)
+        .toggle("Clean Recording Mode", &s.cleanMode, "For OBS: while the menu is closed, Kerosene draws nothing (no marker, freecam bar or notifications). Hotkey: see Hotkeys.")
         .link("Hotkeys", keysM, "The keys that open the menu, toggle clean recording, Ghost Observer, Noclip and First Person. Press one, then the new key.")
-        .link("Diagnostics", diag, "What this game build supports, checked live.")
-        .action("Reload Data Files", "Re-read vehicles.txt, peds.txt, bookmarks.txt and locations.txt from the Kerosene folder.", [] {
-            models::load();
-            bookmarks::load();
-            locations::load();
-            util::notify("Data files reloaded");
-            addons::event(KEROSENE_EVENT_DATA_RELOADED);
-        })
+        .section("Maintenance")
         .action("Turn Everything Off", "Switch off every Kerosene effect: player, world, visuals, NPC, freecam, noclip.", [] {
             freecam::ghost(false);
             freecam::setActive(false);
             noclip::off();
             firstperson::off();
+            closecam::off();
+            handling::off();
+            extras::reset();
             player::reset();
             world::reset();
             visuals::reset();
@@ -172,33 +177,55 @@ int buildMenu() {
             util::notify("All Kerosene effects off");
             addons::event(KEROSENE_EVENT_EFFECTS_OFF);
         })
-        .action("Reset UI", "Default position, size and colours.", [] {
-            ui::Settings keep = ui::settings;
-            ui::settings = ui::Settings{};
-            ui::settings.experimental = keep.experimental;
-            for (int i = 0; i < int(ui::Hotkey::Count); ++i) ui::settings.keys[i] = keep.keys[i];  // Hotkeys has its own reset
-            save();
-            util::notify("Menu UI reset");
-        })
-        .action("Unload Kerosene", "Turns everything off and ignores the menu key until the game restarts (or ViceHook's Insert reload).", [] {
-            freecam::ghost(false);
-            freecam::setActive(false);
-            noclip::off();
-            firstperson::off();
-            player::reset();
-            world::reset();
-            visuals::reset();
-            npc::reset();
-            bodyshape::off();
-            addons::shutdown();
-            ui::close();
-            g_unloaded = true;
-            util::notify("Kerosene unloaded");
-        })
+        .acts("Reload & Reset", {
+            {"Reload Data Files", "Re-read vehicles.txt, peds.txt, bookmarks.txt and locations.txt from the Kerosene folder.",
+             [] {
+                 models::load();
+                 bookmarks::load();
+                 locations::load();
+                 util::notify("Data files reloaded");
+                 addons::event(KEROSENE_EVENT_DATA_RELOADED);
+             }},
+            {"Reload Themes", "Re-scan Kerosene\\themes for theme files (also done every time the menu opens).",
+             [] {
+                 int n = ui::reloadThemes();
+                 util::notify("%d custom theme%s found", n, n == 1 ? "" : "s");
+             }},
+            {"Reset Menu Look", "Default position, size and colours.",
+             [] {
+                 ui::Settings keep = ui::settings;
+                 ui::settings = ui::Settings{};
+                 ui::settings.experimental = keep.experimental;
+                 for (int i = 0; i < int(ui::Hotkey::Count); ++i) ui::settings.keys[i] = keep.keys[i];  // Hotkeys has its own reset
+                 save();
+                 util::notify("Menu UI reset");
+             }},
+            {"Unload the Menu", "Turns everything off and ignores the menu key until the game restarts (or ViceHook's Insert reload).",
+             [] {
+                 freecam::ghost(false);
+                 freecam::setActive(false);
+                 noclip::off();
+                 firstperson::off();
+                 closecam::off();
+                 handling::off();
+                 extras::reset();
+                 player::reset();
+                 world::reset();
+                 visuals::reset();
+                 npc::reset();
+                 bodyshape::off();
+                 addons::shutdown();
+                 ui::close();
+                 g_unloaded = true;
+                 util::notify("Kerosene unloaded");
+             }}},
+            "Re-read your files and themes, put the menu's look back, or unload it.")
+        .link("Diagnostics", diag, "What this game build supports, checked live.")
         .link("About", about, "Version, credits and licences.");
 
     // Hotkeys: press a row, then the new key (Esc cancels). Two hotkeys can't share a key.
     ui::get(keysM).rebuild = [](ui::Menu& m) {
+        m.section("Keys");
         for (int i = 0; i < int(ui::Hotkey::Count); ++i) {
             const ui::Hotkey h = ui::Hotkey(i);
             m.action(ui::hotkeyLabel(h),
@@ -256,6 +283,7 @@ int buildMenu() {
                              ui::keyName(ui::hotkey(ui::Hotkey::Noclip)).c_str(), ui::keyName(ui::hotkey(ui::Hotkey::FirstPerson)).c_str());
                 ui::refresh();
             })
+            .section("Pad & Emulator")
             .info("Pad", "On a pad the menu opens with RB + d-pad left (R1 + left on PlayStation). Not changeable.",
                   [] { return std::string("RB + Left"); })
             .info("Emulator", "The automatic keys depend on it: darner uses F1-F3, F7 and F8 for its own menus; larp F5 (force on foot), F6 (mouse), "
@@ -265,6 +293,7 @@ int buildMenu() {
     };
 
     ui::get(diag).rebuild = [](ui::Menu& m) {
+        m.section("Versions");
         m.info("Kerosene", "Plugin version.", [] { return std::string("v" KEROSENE_VERSION_STRING); })
             .info("Game Build", "Kerosene was built and checked against " KEROSENE_GAME_BUILD_STR ".", [] {
                 uint32_t v = getGameVersion();
@@ -276,12 +305,14 @@ int buildMenu() {
             })
             .info("One Copy Check", "Only one copy of Kerosene runs a game: any other copy in the mods folder waits (or, if it's older "
                   "than 0.9.1, is stopped and named in a notification), so nothing happens twice.", [] { return instance::status(); })
+            .section("Models")
             .info("Vehicle Models", "Accepted by the game / checked / listed.", [] {
                 return util::fmt("%d / %d / %zu", models::accepted(models::VEHICLES), models::checked(models::VEHICLES), models::list(models::VEHICLES).size());
             })
             .info("Ped Models", "Accepted by the game / checked / listed.", [] {
                 return util::fmt("%d / %d / %zu", models::accepted(models::PEDS), models::checked(models::PEDS), models::list(models::PEDS).size());
             })
+            .section("Engine")
             .info("Camera Rotation Units", "Learned in game from the gameplay camera.", [] { return i18n::tr(game::rotIsDegrees() ? "degrees" : "radians"); })
             .info("Background Job", "", [] { return jobs::busy() ? i18n::tr(jobs::current()) : i18n::tr("idle"); })
             .info("Weapon Carry Classes", "Loadouts sort weapons into long guns, handguns and melee by the class the game itself reads "
@@ -289,6 +320,7 @@ int buildMenu() {
                 std::string why;
                 return carry::supported(&why) ? std::string("read from the game") : "by weapon group (" + why + ")";
             });
+        m.section("Game Functions");
         for (const NativeCheck& c : kChecks) {
             bool ok = c.id == 0 || game::nativeOk(c.id);
             m.info(util::fmt("%s: %s", c.feature, c.name), ok ? "Bound in this game build." : "NOT found in this game build: the feature can't work.",
@@ -298,9 +330,11 @@ int buildMenu() {
     };
 
     ui::get(about)
+        .section("This Menu")
         .info("Kerosene", "A story-mode menu for GTA VI, built on the ViceHook SDK.", [] { return std::string("v" KEROSENE_VERSION_STRING); })
         .info("Target", "", [] { return std::string(KEROSENE_GAME_BUILD_STR); })
         .info("ViceHook", "Script hook, overlay and spawn calls: github.com/0x000NULL/vicehook (MIT).")
+        .section("Credits")
         .info("GTA VI NativeDB", "Native names and signatures: ScriptHook VI's NativeDB (CC BY 4.0), github.com/modpapi/scripthook-vi.")
         .info("Model Names", "Public GTA VI name list (ViceViewerVI, MIT; OpenVI-CE file list). Keys are MurmurHash3 of the names.")
         .info("Translation", "Simplified Chinese and the translation system: xuanwoa (github.com/xuanwoa), pull request #15.")

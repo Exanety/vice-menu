@@ -335,48 +335,53 @@ int buildMenu() {
         }
     };
     ui::get(g_root).rebuild = [](ui::Menu& m) {
+        m.section("Find");
         m.link("Search All Locations", g_list, "Find any of them by name, street or area.", [] { g_kind = SEARCH; })
             .link("Nearest to You", g_list, "The 40 closest places, with distances.", [] { g_kind = NEAREST; })
             .link("Recent", g_list, "Where you've teleported this session.", [] { g_kind = RECENT; })
+            .section("Browse")
             .link("By Region", g_regionsMenu, "Vice City and Vice Beach by district, the towns, the counties, the keys.")
             .link("By Category", g_catsMenu, "Hotels, food, shops, gas stations, transport, landmarks and more.")
             .link("Interiors", g_list, "Buildings with an interior. You land at the building (often the roof) until its spot is fixed.",
                   [] { g_kind = INTERIORS; })
             .val([] { return std::to_string(countIf([](const Loc& l) { return l.flags.find("enterable") != std::string::npos; })); })
-            .action("Fix Last Location",
-                    "Landed off? Go to the right spot (on foot or in your vehicle), then press this: it becomes that place's exact "
-                    "spot, height included, and recalibrates every other place. Saved to locations_fixes.txt.", [] {
-                if (g_last < 0) return util::notify("Teleport to a location first");
-                Loc& l = g_locs[size_t(g_last)];
-                const Vector3 here = game::coords(game::mover());
-                const Vector3 was = target(l);
-                const float off = std::sqrt((here.x - was.x) * (here.x - was.x) + (here.y - was.y) * (here.y - was.y));
-                const std::string shown = displayName(l);
-                if (off > 1500.f) return util::notify("You're %.1f km from %s: go there first", off / 1000.f, shown.c_str());
-                l.fixed = true;
-                l.fx = here.x; l.fy = here.y; l.fz = here.z;
-                saveFixes();
-                calibrate();
-                util::notify("%s fixed (%.0f m from the map position). %d checked place%s now calibrate the rest.", shown.c_str(), off,
-                             g_calPoints, g_calPoints == 1 ? "" : "s");
-            })
-            .val([] { return g_last >= 0 ? displayName(g_locs[size_t(g_last)]) : std::string(); })
-            .action("Clear Fix for Last Location", "Back to its map position.", [] {
-                if (g_last < 0 || !g_locs[size_t(g_last)].fixed) return util::notify("The last location has no fix");
-                g_locs[size_t(g_last)].fixed = false;
-                saveFixes();
-                calibrate();
-                util::notify("Fix cleared");
-            })
+            .section("Accuracy")
+            .acts("Fix a Location", {
+            {"Fix Last Location", "Landed off? Go to the right spot (on foot or in your vehicle), then press this: it becomes that place's exact "
+             "spot, height included, and recalibrates every other place. Saved to locations_fixes.txt.",
+             [] {
+                 if (g_last < 0) return util::notify("Teleport to a location first");
+                 Loc& l = g_locs[size_t(g_last)];
+                 const Vector3 here = game::coords(game::mover());
+                 const Vector3 was = target(l);
+                 const float off = std::sqrt((here.x - was.x) * (here.x - was.x) + (here.y - was.y) * (here.y - was.y));
+                 const std::string shown = displayName(l);
+                 if (off > 1500.f) return util::notify("You're %.1f km from %s: go there first", off / 1000.f, shown.c_str());
+                 l.fixed = true;
+                 l.fx = here.x; l.fy = here.y; l.fz = here.z;
+                 saveFixes();
+                 calibrate();
+                 util::notify("%s fixed (%.0f m from the map position). %d checked place%s now calibrate the rest.", shown.c_str(), off,
+                              g_calPoints, g_calPoints == 1 ? "" : "s");
+             }},
+            {"Clear Last Fix", "Back to its map position.",
+             [] {
+                 if (g_last < 0 || !g_locs[size_t(g_last)].fixed) return util::notify("The last location has no fix");
+                 g_locs[size_t(g_last)].fixed = false;
+                 saveFixes();
+                 calibrate();
+                 util::notify("Fix cleared");
+             }},
+            {"Reload the List", "Re-read locations.txt and locations_fixes.txt.",
+             [] {
+                 load();
+                 util::notify("%zu locations loaded", g_locs.size());
+             }}},
+                "Landed off? Correct the last place you went to, or undo that.")
             .info("Accuracy", "Places checked in game (exact) and the calibration's mean error on them. Positions come from the "
                   "GTA VI Landmarks Data (CC BY 4.0) by gtadb.org and contributors.", [] {
                 return g_calPoints ? util::fmt("%d checked, ~%.0f m", g_calPoints, g_calError) : std::string("map positions");
-            })
-            .action("Reload Locations", "Re-read locations.txt and locations_fixes.txt.", [] {
-                load();
-                util::notify("%zu locations loaded", g_locs.size());
-            })
-            .info("Total", "Every place in locations.txt.", [] { return std::to_string(g_locs.size()); });
+            });
     };
     return g_root;
 }

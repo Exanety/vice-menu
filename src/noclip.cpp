@@ -15,7 +15,7 @@ Entity g_ent;                 // what we fly: the vehicle you're using, or you
 Ped g_ped;                    // you, when g_ent is a vehicle (made see-through too)
 Vector3 g_pos, g_last;        // where we want it / where we last put it
 float g_speed = 1.0f;         // times 10 m/s
-int g_transp = 60;            // percent
+constexpr int kTransp = 60;   // how see-through you and your vehicle are while flying, in percent
 bool g_loaded = false;
 double g_nextAlpha = 0;
 bool g_logged = false;
@@ -36,13 +36,11 @@ void loadPrefs() {
     util::Ini ini;
     ini.load(util::dataDir() + L"settings.ini");
     g_speed = std::max(0.1f, std::min(10.f, ini.getf("noclip_speed", g_speed)));
-    g_transp = std::max(0, std::min(100, ini.geti("noclip_transparency", g_transp)));
 }
 void savePrefs() {
     util::Ini ini;
     ini.load(util::dataDir() + L"settings.ini");
     ini.setf("noclip_speed", g_speed);
-    ini.seti("noclip_transparency", g_transp);
     ini.save(util::dataDir() + L"settings.ini", nullptr);
 }
 void saveState(bool on) {
@@ -56,8 +54,7 @@ float toRad(float v) { return game::rotIsDegrees() ? v * 0.01745329252f : v; }
 
 void setAlpha(const Entity& e) {
     if (!game::exists(e)) return;
-    if (g_transp <= 0) ENTITY::RESET_ENTITY_ALPHA(e);
-    else ENTITY::SET_ENTITY_ALPHA(e, int(255.f * (1.f - float(g_transp) / 100.f) + 0.5f), FALSE);
+    ENTITY::SET_ENTITY_ALPHA(e, int(255.f * (1.f - float(kTransp) / 100.f) + 0.5f), FALSE);
 }
 
 // Undo everything noclip did to one entity. `ped`: it's your character.
@@ -199,15 +196,10 @@ void off() {
 void toggleRow(ui::Menu& m) {
     loadPrefs();
     m.toggle("Noclip", &g_want,
-             "Fly through anything, on foot or in a vehicle (the vehicle comes with you). You and your vehicle turn "
-             "see-through; switch it off and you're released right where you are. WASD move (where the camera looks), "
-             "Space/E up, Ctrl/Q down, Shift fast, Alt slow. Pad: left stick, triggers. Hotkey: Menu Settings > Hotkeys.",
+             "Fly through anything, on foot or in a vehicle. Left / Right set the speed. WASD move, Space/E up, Ctrl/Q down, "
+             "Shift faster, Alt slower.",
              [] { setActive(g_want); })
-        .real("Noclip Speed", &g_speed, 0.1f, 10.0f, 0.1f, "%.1fx", "Base speed 10 m/s times this. Shift x4, Alt x0.25.", [] { savePrefs(); })
-        .integer("Noclip Transparency", &g_transp, 0, 100, 10, "%d%%", "How see-through you and your vehicle are while flying. 0: solid.", [] {
-            savePrefs();
-            if (g_on) g_nextAlpha = 0;
-        });
+        .with(&g_speed, 0.1f, 10.0f, 0.1f, "%.1fx", [] { savePrefs(); });
 }
 
 void tick(double now, float dt) {

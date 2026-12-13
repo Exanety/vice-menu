@@ -38,6 +38,16 @@ Panel's Wanted line is on: compare with the HUD stars and fix whichever is wrong
 - Spreading through other peds' nearby lists (GET_PED_NEARBY_PEDS / VEHICLES on a non-player ped) is new in 0.8:
   if ViceHook.log ever shows `native 0x8173B594DC070A03` or `0x05DEF27D30079634` faulted, that's it.
 
+## Skeletons (Ped ESP > Skeleton)
+- No natives: the ped's object (metaped::pedObject), its skeleton (virtual +0xA8) and two game routines Body Shape already
+  uses, signature-checked: bone index by name hash 0x000746E0 and world position 0x04FB4F10. Read from the disassembly:
+  both only read. The second takes the object-space translation from the pose buffer, the parent matrix at skeleton +8
+  (its w lanes hold size - 1 and the map tile) and gives absolute world metres; a bone with no posed slot is worked out.
+- Bone names: the joaat hashes of skel_head, neck0, spine3, pelvis, l/r upperarm, forearm and hand are all constants in the game's code.
+- Tested outside the game with those two routines run from the game image on made-up peds (missing bones, bad pointers,
+  a moved routine). Not yet seen in game: ViceHook.log says "skeletons: first ped: bones found ... hips N m from its
+  position"; N should be under about 0.3.
+
 ## Unverified geometry
 - Ped box: entity position -1.0 m (feet) to +0.85 m (head top), width 0.42 x height. Check in game that boxes fit
   standing peds; adjust the two offsets if not.
@@ -46,8 +56,6 @@ Panel's Wanted line is on: compare with the HUD stars and fix whichever is wrong
   width (32 vs 64-bit key) isn't checked: test with `native 0x2FAB58182347222A <key> &0 &1` before using it.
 
 ## Next (not in 0.8)
-- Skeleton ESP: needs bone positions. VI_GET_ENTITY_BONE_POSITION_PACKED is called by the game's scripts (trace
-  count) but its arguments and bone ids are unknown. Trace it with arguments (it alone, count-limited).
 - Real lines and circles: add drawLine / drawEllipse to ViceHook's overlay (D2D DrawLine / DrawEllipse), then a
   ViceHook release. Would make tracers, skeletons and a round radar cheap.
 - Pickups / objects ESP: no proven object scan yet.

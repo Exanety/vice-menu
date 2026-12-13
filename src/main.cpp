@@ -29,36 +29,41 @@ void buildMenus() {
     const int npcM = npc::buildMenu();
     const int guardsM = bodyguards::buildMenu();
     const int creator = freecam::buildMenu();
+    const int effects = weather::buildEffects();
+    const int handlingM = handling::buildMenu();
     const int locs = locations::buildMenu();
     const int marks = bookmarks::buildMenu();
     const int worldM = world::buildWorld();
     const int visualsM = visuals::buildMenu();
     const int timeM = world::buildTime();
-    const int mission = world::buildMission();
     const int addonsM = addons::buildMenu();
     const int settingsM = settingsm::buildMenu();
 
     ui::get(creator).link("Saved Locations", marks, "Your named X, Y, Z bookmarks.");
-    ui::get(pedM).link("Animations", animsM, "Every scenario animation in the game, on you or the peds around you.");
+    // VICE: Wardrobe, Animations and Peds are tabs of Player (Q / E) instead of main-menu rows
+    ui::get(playerM).tabList = {wardrobeM, animsM, pedM};
+    ui::get(playerM).tabName = "Self";
+    // VICE: the main menu keeps a few sections; the rest are their tabs (Q / E)
+    auto tabs = [](int root, const char* rootTab, std::vector<std::pair<int, const char*>> list) {
+        ui::Menu& m = ui::get(root);
+        m.tabName = rootTab;
+        for (auto& [id, label] : list) { m.tabList.push_back(id); if (label) ui::get(id).tabName = label; }
+    };
+    tabs(spawner, "Spawner", {{vopts, "Options"}, {handlingM, "Handling"}});
+    tabs(worldM, "World", {{timeM, "Time & Weather"}, {locs, "Teleport"}, {marks, "Bookmarks"}});
+    tabs(npcM, "Inspector", {{guardsM, "Bodyguards"}});
+    tabs(visualsM, "Visuals", {{effects, "Screen Effects"}, {creator, "Freecam"}});
+    tabs(settingsM, "Menu", {{addonsM, "Addons"}});
     ui::get(home)
-        .link("Player", playerM, "God mode, No Ragdoll, Run Speed up to 5x, noclip, first person, invisibility, wanted level up to 6 stars, cash and bank, Criminal Profile, Relationship, vitals.")
-        .link("Weapons", weaponsM, "Every weapon by name, loadouts, infinite ammo, explosive rounds and gun modes.")
-        .link("Vehicle Spawner", spawner, "Every vehicle in the game by category, police, coast guard, military and taxi versions, no trackers, spawn inside, despawn previous, placement.")
-        .link("Vehicle Options", vopts, "Speedometer, Vehicle Mods (paint, nitrous), repair, fuel, performance, indestructible, trackers, presets.")
-        .link("Wardrobe", wardrobeM, "Your clothes, hair, tattoos and accessories from the game's whole catalog (Jason's and Lucia's wardrobe, or the model you became in Peds), and Jason's and Lucia's Body Shape.")
-        .link("Animations", animsM, "Every scenario animation in the game (dance, smoke, sit, lean, phone, workout...), on you or nearby peds.")
-        .link("Peds", pedM, "Spawn any ped beside you, or become one. Story, police, gangs, animals and the rest.")
-        .link("NPC Inspector", npcM, "Director mode: scan, select, marker, command nearby peds, and dress them from the whole wardrobe.")
-        .link("Bodyguards", guardsM, "Armed guards that follow you, ride with you and fight anyone who comes for you.")
-        .link("Creator & Freecam", creator, "Ghost Observer, detached freecam, saved locations.")
-        .link("Locations", locs, "Teleport to 1,400+ named places: search, nearest, by region or category, interiors.")
-        .link("Teleport & Bookmarks", marks, "Waypoint, coordinates and your saved spots.")
-        .link("World", worldM, "Clear area, freeze traffic and peds, riot mode, density, gravity.")
-        .link("Visuals", visualsM, "ESP for peds and vehicles, waypoint marker, crosshair, game minimap blips, overlay radar, info panel, hide from capture.")
-        .link("Time & Weather", timeM, "Slow motion, time-of-day scrubber, every weather type of the game, rain, wind and snow.")
-        .link("Mission", mission, "Force a mission fail.")
-        .link("Addons", addonsM, "Pages added by other plugins that use Kerosene's addon API.")
-        .link("Menu Settings", settingsM, "Position, colours, themes, language (English or Simplified Chinese), hotkeys, clean recording mode, diagnostics.");
+        .link("Player", playerM, "You, your wardrobe, animations and peds (Q / E): god mode, noclip, wanted level, cash, outfits, Body Shape, scenario animations, become or spawn any ped.").icon("player")
+        .link("Weapons", weaponsM, "Every weapon by name, loadouts, infinite ammo, explosive rounds and gun modes.").icon("weapons")
+        .link("Vehicle", spawner, "Spawner (every vehicle by category, police and service versions, spawn inside) and Options (Speedometer, Vehicle Mods, repair, fuel, performance, trackers).").icon("vehicle")
+        .link("World", worldM, "Clear area, traffic and peds, gravity, time and weather, teleport to 1,400+ places, and bookmarks.").icon("world")
+        .link("NPCs", npcM, "NPC Inspector (scan, select, command and dress nearby peds) and Bodyguards.").icon("npc")
+        .link("Visuals", visualsM, "ESP for peds and vehicles, waypoint marker, crosshair, radar, info panel, and Creator & Freecam.").icon("visuals")
+        .link("Settings", settingsM, "Position, colours, themes, language, hotkeys, clean recording mode, diagnostics and Addons.").icon("settings")
+        .link("Favourites", ui::favourites(), "Rows you pinned: select any row and press F.").icon("favs")
+        .action("Search", "Find any page or option by name ( / in the menu).", [] { ui::openSearch(); }).icon("search");
 }
 
 void uiMain() {
@@ -104,6 +109,7 @@ void uiMain() {
             if (!recovered && game::me().valid()) {
                 freecam::recoverAfterReload();
                 noclip::recoverAfterReload();
+                closecam::recoverAfterReload();
                 recovered = true;
             }
             pads::tick();       // the pad reader's log lines; the game's GameInput filter (pads.cpp)
@@ -118,8 +124,10 @@ void uiMain() {
             player::tick(now);
             criminal::tick(now);
             relation::tick(now);
+            extras::tick(now);
             weapons::tick(now);
             vehicles::tick(now);
+            handling::tick(now);
             wardrobe::tick(now);
             teleport::tick(now);
             speedometer::tick(now);
@@ -132,6 +140,7 @@ void uiMain() {
             noclip::tick(now, dt);
             animals::tick(now);
             freecam::tick(now, dt);
+            closecam::tick(now, dt);
             firstperson::tick(now);
             selftest::tick(now);
             lab::tick(now);
@@ -160,6 +169,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
     case DLL_PROCESS_DETACH:
         pads::shutdown();         // the game gets every pad button back; the HID reader ends (no natives)
         bodyshape::shutdown(reserved != nullptr);  // our pose callbacks off, once no game thread is inside them (no natives)
+        if (!reserved) handling::shutdown();  // the game's own handling values back, when only Kerosene goes (no natives)
         firstperson::shutdown();  // puts the game's camera call and view request back (no natives)
         keyboardHandlerUnregister(ui::onKeyboard);
         scriptUnregister(module);

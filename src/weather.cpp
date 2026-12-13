@@ -22,6 +22,10 @@
 // The same GPU drops can be hail (W_MOD_misc_Hail), white pellets: Snow is that on a precipitating weather, plus the
 // game's snow level (below). One script modifier at a time, so Rain and Snow take turns.
 //
+// Screen Effects (Visuals) are the same kind of modifier (drunk, night vision, the cheat codes' looks...), so they live here
+// too: an effect takes the place of Rain's or Snow's module, which comes back when the effect is cleared, and picking
+// rain or snow ends the effect.
+//
 // Translations (0.10.0): weather names in the selected language, by xuanwoa (github.com/xuanwoa, pull request #15).
 #include "kerosene.h"
 #include "version.h"
@@ -31,6 +35,8 @@ namespace {
 
 struct Type { const char* id; const char* label; int group; };
 #include "weather_types.inc"   // kTypes: every weather type of the game
+#include "screen_effects.inc"  // kFxGroups: the screen effects
+const int kFxGroupCount = int(sizeof kFxGroups / sizeof kFxGroups[0]);
 
 const int kTypeCount = int(sizeof(kTypes) / sizeof(kTypes[0]));
 const char* const kGroupNames[] = {"", "Classic", "Winter", "Spring", "Summer", "Autumn", "Mission Weather"};
@@ -82,6 +88,14 @@ int g_tcIndex = -1;
 double g_tcCheck = 0;
 int g_tcReapplied = 0;
 
+// Screen Effects: each list's position (0 Off); at most one isn't 0. Our modifier is the effect's while one is on.
+int g_fxSel[kFxGroupCount] = {};
+int g_fxStrength = 100;  // percent
+bool fxOn() {
+    for (int i : g_fxSel) if (i) return true;
+    return false;
+}
+
 constexpr uint64_t kSetWeather = 0x01F6A4A5A6E8B0E5ull;
 constexpr uint64_t kFrozen = 0x247EEB5028B53208ull;
 constexpr uint64_t kForced = 0x0A2C87B322A9F541ull;
@@ -111,11 +125,11 @@ void tcApply(float seconds) {
     g_tcIndex = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
 }
 
-void tcSet(const char* name, float strength) {
+void tcSet(const char* name, float strength, float seconds = 1.0f) {
     g_tcHash = util::joaat(name);
     g_tcStrength = strength;
     g_tcReapplied = 0;
-    tcApply(1.0f);
+    tcApply(seconds);
     g_tcCheck = util::now() + 2.0;
     util::log("weather: timecycle module %s (0x%08X) at %.2f, index %d", name, g_tcHash, strength, g_tcIndex);
 }
@@ -271,7 +285,7 @@ void snowOff() {
     if (!g_snow) return;
     g_snow = 0;
     setSnowLevel(-0.01f);
-    tcClear();
+    if (!fxOn()) tcClear();
     if (g_wind) { g_wind = 0; MISC::SET_WIND_SPEED(-1.0f); }
     if (g_beforeSnow >= 0) apply(g_beforeSnow);
     else releaseWeather();
@@ -286,6 +300,7 @@ void snowOn(int level) {
     g_snow = g_snowSel = level;
     const int w = indexOf(s.weather);
     if (w >= 0 && g_cur != w) apply(w);
+    for (int& i : g_fxSel) i = 0;  // a screen effect makes room
     tcSet("w_mod_misc_hail", s.hail);
     if (!setSnowLevel(s.level)) util::log("weather: snow without the snow level (not 1.0.2.1)");
     if (s.wind >= 0.f) { g_wind = 5; MISC::SET_WIND_SPEED(s.wind); }
@@ -296,13 +311,17 @@ void setRain(int i) {
     if (i < 0 || i >= int(sizeof kRainMods / sizeof kRainMods[0])) return;
     if (g_snow) snowOff();
     g_rain = i;
-    if (kRainMods[i]) tcSet(kRainMods[i], 1.f);
-    else tcClear();
+    if (kRainMods[i]) {
+        for (int& f : g_fxSel) f = 0;  // a screen effect makes room
+        tcSet(kRainMods[i], 1.f);
+    } else if (!fxOn()) {
+        tcClear();
+    }
 }
 
 void backToNormal() {
     if (g_snow) snowOff();
-    tcClear();
+    if (!fxOn()) tcClear();
     releaseWeather();
     g_rain = g_wind = 0;
     MISC::SET_RAIN(-1.0f);  // up to 0.9.1 the Rain list set this; hand it back too
@@ -379,7 +398,48 @@ void dumpTypes() {
 }
 
 void reset() {
+    for (int& i : g_fxSel) i = 0;
     if (g_cur >= 0 || g_keep || g_rain || g_wind || g_snow || g_tcHash) backToNormal();
+}
+
+// The effect picked in list `group`, or with its Off the weather's own module back (Rain, Snow) or none.
+void pickEffect(int group) {
+    const int at = g_fxSel[group];
+    if (at) {
+        for (int i = 0; i < kFxGroupCount; ++i) if (i != group) g_fxSel[i] = 0;
+        const Effect& e = kFxGroups[group].list[at - 1];
+        tcSet(e.mod, float(g_fxStrength) / 100.f, 0.3f);
+    } else if (!fxOn()) {
+        if (g_snow) tcSet("w_mod_misc_hail", kSnowLevels[g_snow].hail);
+        else if (kRainMods[g_rain]) tcSet(kRainMods[g_rain], 1.f);
+        else tcClear();
+    }
+}
+
+void clearEffect() {
+    if (!fxOn()) return;
+    for (int& i : g_fxSel) i = 0;
+    pickEffect(0);
+}
+
+int buildEffects() {
+    const int id = ui::create("Screen Effects");
+    ui::Menu& m = ui::get(id);
+    m.section("Effects");
+    for (int g = 0; g < kFxGroupCount; ++g) {
+        const EffectGroup& f = kFxGroups[g];
+        std::vector<std::string> names = {"Off"};
+        for (int i = 0; i < f.count; ++i) names.push_back(f.list[i].label);
+        m.list(f.label, &g_fxSel[g], names, f.desc, [g] { pickEffect(g); }).exp();
+    }
+    m.section("Strength");
+    m.integer("Effect Strength", &g_fxStrength, 10, 100, 10, "%d%%", "How strong the effect is.", [] {
+         if (!fxOn()) return;
+         g_tcStrength = float(g_fxStrength) / 100.f;
+         GRAPHICS::SET_TIMECYCLE_MODIFIER_STRENGTH(g_tcStrength);
+     })
+        .action("Clear Effect", "Back to the game's normal picture.", [] { clearEffect(); });
+    return id;
 }
 
 void addItems(int menu) {
@@ -427,10 +487,14 @@ void addItems(int menu) {
               "with the game's snow level for snow on cars and specks on the grass. Off goes back to the weather before.",
               [] { if (g_snowSel) snowOn(g_snowSel); else snowOff(); })
         .exp()
-        .action("Snow Day", "Heavy snow, straight away.", [] { snowOn(4); })
-        .exp()
-        .action("Lightning Strike", "A lightning flash and thunder, now.", [] { MISC::FORCE_LIGHTNING_FLASH(); })
-        .action("Back to Normal Weather", "Hands the weather, rain, wind and snow back to the game.", [] { backToNormal(); })
+        .acts("Weather Events", {
+            {"Lightning Strike", "A lightning flash and thunder, now.",
+             [] { MISC::FORCE_LIGHTNING_FLASH(); }},
+            {"Snow Day", "Heavy snow, straight away.",
+             [] { snowOn(4); }, true},
+            {"Back to Normal", "Hands the weather, rain, wind and snow back to the game.",
+             [] { backToNormal(); }}},
+            "A lightning strike, a snow day, or the game's own weather back.")
         .info("Current Weather", "What the game shows now (previous -> next while it changes).", [] {
             const uint32_t prev = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME(), next = MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME();
             return prev == next ? displayNameOf(next) : displayNameOf(prev) + " -> " + displayNameOf(next);

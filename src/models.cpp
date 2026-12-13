@@ -145,6 +145,20 @@ void validateSome(int budget) {
     }
 }
 
+int fit(const std::string& typed, const std::string& shown, const std::string& model) {
+    auto tight = [](const std::string& s) {
+        std::string o;
+        for (char c : s) if (c != ' ' && c != '_' && c != '-') o += c;
+        return o;
+    };
+    const std::string q = util::lower(util::trim(typed)), l = util::lower(shown), n = util::lower(model), t = tight(q);
+    if (t.empty()) return -1;
+    if (q == n || q == l) return 0;
+    if (l.rfind(q, 0) == 0 || n.rfind(q, 0) == 0) return 1;
+    if (l.find(" " + q) != std::string::npos || n.find("_" + q) != std::string::npos) return 2;
+    return l.find(q) != std::string::npos || n.find(q) != std::string::npos || tight(l).find(t) != std::string::npos || tight(n).find(t) != std::string::npos ? 3 : -1;
+}
+
 std::string prettyName(const std::string& name) {
     std::string out;
     bool cap = true;

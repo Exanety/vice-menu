@@ -31,6 +31,8 @@ bool g_lock = false;
 int g_locked = -1;          // the value Lock keeps, -1 none yet
 struct Pending { bool on = false; int points = 0; uintptr_t object = 0; double due = 0; bool quiet = false; } g_pending;
 double g_nextLock = 0;
+double g_due = 0;           // when the value picked in the menu is set (0: none waiting)
+double g_nextRead = 0;
 
 struct Fields { int high = 0, low = 0; uint8_t blocked = 0; };
 int gradeOf(int points) { return points < 21 ? 0 : points < 61 ? 1 : points < 86 ? 2 : 3; }
@@ -154,6 +156,15 @@ std::string status() {
 }
 
 void tick(double now) {
+    if (g_due > 0 && now >= g_due) {
+        g_due = 0;
+        if (apply(g_target, false) && g_lock) g_locked = g_target;
+    }
+    if (g_due <= 0 && !g_pending.on && ui::isOpen() && now >= g_nextRead) {  // the slider sits on the value the game has now
+        g_nextRead = now + 0.5;
+        const float v = g_lock && g_locked >= 0 ? float(g_locked) : readable() ? value() : -1.f;
+        if (std::isfinite(v) && v >= 0.f) g_target = std::max(0, std::min(100, int(std::lround(v))));
+    }
     if (g_pending.on && now >= g_pending.due) {
         g_pending.on = false;
         const int p = g_pending.points;
@@ -167,7 +178,7 @@ void tick(double now) {
             else util::notify("The relationship didn't change (it reads %.0f)", actual);
         }
     }
-    if (g_lock && g_locked >= 0 && !g_pending.on && now >= g_nextLock) {
+    if (g_lock && g_locked >= 0 && !g_pending.on && g_due <= 0 && now >= g_nextLock) {
         g_nextLock = now + kLockEvery;
         const float v = value();
         if (std::isfinite(v) && std::fabs(v - g_locked) >= 0.5f) {
@@ -177,37 +188,18 @@ void tick(double now) {
     }
 }
 
-int buildMenu() {
-    const int id = ui::create("Relationship", "relationship");
-    ui::get(id).rebuild = [](ui::Menu& m) {
-        const bool ok = supported();
-        if (!g_lock && readable()) {  // the number starts on the value the game has now
-            const float v = value();
-            if (std::isfinite(v)) g_target = int(std::lround(v));
-        }
-        m.info("Now", "Jason and Lucia's relationship as the game has it, from 0 to 100, and the range the story allows "
-                      "at this point (the game's own changes stay inside it; Set Relationship can go past it).",
-               [] { return status(); });
-        m.integer("Relationship", &g_target, 0, 100, 1, "%d",
-                  "The value to set, from 0 to 100: higher is closer. Pick it, then Set Relationship.");
-        if (!ok) m.na();
-        m.action("Set Relationship", "Sets Jason and Lucia's relationship to the value above, even outside the range "
-                 "the story allows right now, with the matching grade. The game moves it again as you play (Lock: it "
-                 "doesn't). Game build 1.0.2.1 only.", [] {
-            if (apply(g_target, false) && g_lock) g_locked = g_target;
-        });
-        if (ok) m.exp(); else m.na();
-        m.toggle("Lock Relationship", &g_lock, "Keeps the relationship on the value last set (or the one it has now) "
-                 "whatever happens in the story: when the game changes it, it's set back within a couple of seconds.", [] {
-            if (!g_lock) return;
-            if (!supported()) { g_lock = false; return util::notify("Relationship can't be changed on this game build"); }
-            const float v = value();
-            g_locked = g_pending.on ? g_pending.points : std::isfinite(v) ? int(std::lround(v)) : g_target;
-            util::notify("Relationship locked on %d", g_locked);
-        });
-        if (ok) m.exp(); else m.na();
-    };
-    return id;
+// Player: the value on a slider (set a moment after you stop moving it), the switch keeps it there.
+void row(ui::Menu& m) {
+    m.toggle("Relationship", &g_lock,
+             "How close Jason and Lucia are, 0 to 100. Left / Right set it. The switch locks it: when the story changes it, "
+             "it's set back within seconds.", [] {
+        if (!g_lock) return;
+        if (!supported()) { g_lock = false; return util::notify("Relationship can't be changed on this game build"); }
+        const float v = value();
+        g_locked = g_due > 0 ? g_target : g_pending.on ? g_pending.points : std::isfinite(v) ? int(std::lround(v)) : g_target;
+        util::notify("Relationship locked on %d", g_locked);
+    }).with(&g_target, 0, 100, 1, "%d", [] { g_due = util::now() + 0.5; });
+    if (supported()) m.exp(); else m.na();
 }
 
 }  // namespace relation

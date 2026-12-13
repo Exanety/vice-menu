@@ -89,6 +89,14 @@ float cameraYaw() {
     const Vector3 r = CAM::GET_FINAL_RENDERED_CAM_ROT(2);
     return game::rotIsDegrees() ? r.z * 0.01745329252f : r.z;  // the units game.cpp learns in game
 }
+float cameraPitch() {
+    const Vector3 r = CAM::GET_FINAL_RENDERED_CAM_ROT(2);
+    return game::rotIsDegrees() ? r.x * 0.01745329252f : r.x;
+}
+float cameraFov() {
+    const float f = CAM::GET_FINAL_RENDERED_CAM_FOV();
+    return f > 1.f && f < 170.f ? f : 50.f;
+}
 }  // namespace screen
 
 // ---- entity ----------------------------------------------------------------------------------
@@ -192,6 +200,8 @@ bool putInVehicle(H p, H v, int seat) {
 }
 void registerTarget(H p, H t) { PED::REGISTER_TARGET(E(p), E(t), TRUE); }
 H currentTarget(H p) { return Hd(PED::GET_CURRENT_TARGET_FOR_PED(E(p))); }
+bool bonesSupported(std::string* why) { return bodyshape::bonesSupported(why); }
+uint32_t bones(H p, Vec3 (&at)[kBones]) { return bodyshape::bones(E(p), at); }
 void forgetTarget(H p, H t) { PED::_REMOVE_TARGET(E(p), E(t)); }  // guide name; RDR2's _REMOVE_TARGET(ped, targetPed)
 bool facing(H p, H o, float deg) { return PED::IS_PED_FACING_PED(E(p), E(o), deg) != FALSE; }
 void clearDefensiveArea(H p) { PED::REMOVE_PED_DEFENSIVE_AREA(E(p), FALSE); }

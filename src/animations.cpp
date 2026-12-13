@@ -98,22 +98,26 @@ int buildMenu() {
     g_searchMenu = ui::create("Search Animations", "anim_search");
 
     ui::get(id).rebuild = [](ui::Menu& m) {
-        m.action("Stop Animation", "End the current animation (on whoever \"Play On\" points at).", [] { stop(); });
-        m.list("Play On", &g_target, kTargets, "Who plays the animation you pick.");
-        m.list("Method", &g_method, kMethods, "In place plays where they stand; At Your Position anchors the scenario there.");
-        m.toggle("Enter Animation", &g_enter, "Play the scenario's intro (sitting down, lighting up...) instead of snapping into it.");
-        m.action("Replay Last", "Play the last animation again.", [] {
-            if (!g_last) return util::notify("Nothing played yet");
-            play(g_last, g_lastName);
-        }).val([] { return g_lastName.empty() ? std::string("-") : g_lastName; });
-        m.action("Random Animation", "Something different every time (people animations only).", [] {
+        m
+        .section("Play")
+        .link("Search All Animations", g_searchMenu, "Find an animation by name: dance, smoke, sit, lean, phone, workout...")
+        .action("Random Animation", "Something different every time (people animations only).", [] {
             int tries = 0, i;
             do { i = rand() % kCount; } while (std::string(kGroups[kAnims[i].group]) == "Animals" && ++tries < 50);
             const std::string name = i18n::nameHash("animation", kAnims[i].hash, kAnims[i].name);
             play(kAnims[i].hash, name);
             util::notify("%s", name.c_str());
-        });
-        m.link("Search All Animations", g_searchMenu, "Find an animation by name: dance, smoke, sit, lean, phone, workout...");
+        })
+        .action("Replay Last", "Play the last animation again.", [] {
+            if (!g_last) return util::notify("Nothing played yet");
+            play(g_last, g_lastName);
+        }).val([] { return g_lastName.empty() ? std::string("-") : g_lastName; })
+        .action("Stop Animation", "End the current animation (on whoever \"Play On\" points at).", [] { stop(); })
+            .section("How")
+        .list("Play On", &g_target, kTargets, "Who plays the animation you pick.")
+        .list("Method", &g_method, kMethods, "In place plays where they stand; At Your Position anchors the scenario there.")
+        .toggle("Enter Animation", &g_enter, "Play the scenario's intro (sitting down, lighting up...) instead of snapping into it.")
+            .section("Categories");
         for (int g = 0; g < kGroupCount; ++g) {
             int n = 0;
             for (int i = 0; i < kCount; ++i) n += kAnims[i].group == g;
@@ -122,7 +126,6 @@ int buildMenu() {
             m.link(kGroups[g], g_groupMenu, util::fmt("%d animations.", n), [gi] { g_group = gi; ui::get(g_groupMenu).filter.clear(); })
                 .val([n] { return util::fmt("%d", n); });
         }
-        m.info("Animations", "Scenario animation sets in the game's data (people and animals).", [] { return util::fmt("%d", kCount); });
     };
     ui::get(g_groupMenu).rebuild = [](ui::Menu& m) {
         if (g_group < 0 || g_group >= kGroupCount) return;

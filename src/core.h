@@ -110,10 +110,24 @@ void keepFromGame();    // this frame: the game's GameInput reading leaves out t
 // and drives (0.10.2, from the VISE port). Every way the layer and the game read the keyboard is filtered (pads.cpp);
 // without a keyboard filter in this layer kBlockMenuKeys keeps the whole keyboard, as before.
 constexpr uint32_t kBlockMenuKeys = 0x100;
+constexpr uint32_t kBlockMouse = 0x200;  // the mouse (its buttons, and its movement in raw input): the menu has the cursor
 void block(uint32_t what);
 void tick();            // script thread, every frame: the reader's log lines, the GameInput filter
 void shutdown();        // DllMain detach
 }  // namespace pads
+
+// The menu's own mouse cursor, while the colour picker is open (mouse.cpp). Positions are fractions of the window.
+namespace mouse {
+struct State {
+    bool on = false, draw = false;       // draw: the menu draws the cursor (Windows' own isn't showing)
+    bool down = false, clicked = false;  // the left button: held, pressed since the last read
+    float x = 0.f, y = 0.f, cx = 0.f, cy = 0.f;  // the cursor, and where that press was
+};
+void hold(float x, float y);  // every frame the cursor is wanted (it lapses after 0.4 s); it starts at x, y
+void release();
+State peek();
+State read();  // also takes the press: clicked is true once
+}  // namespace mouse
 
 // ============================================================================================
 //  i18n
@@ -166,13 +180,20 @@ int accepted(Kind k);
 bool validationDone();
 const Model* find(Kind k, uint64_t key);
 std::string prettyName(const std::string& name);  // "sandking_4dr" -> "Sandking 4dr"
+// How well a model fits what's typed: 0 the whole name, 1 its start, 2 a word's start, 3 anywhere in it (spaces don't
+// matter: "comet r" is cometretro); -1 not at all. shown: the name the menu gives it.
+int fit(const std::string& typed, const std::string& shown, const std::string& model);
 }  // namespace models
 
 // ============================================================================================
 //  ui
 // ============================================================================================
 namespace ui {
-enum class Type : uint8_t { Action, Toggle, Int, Float, List, Link, Info };
+enum class Type : uint8_t { Action, Toggle, Int, Float, List, Link, Info, Sep, Multi, Colour, Acts, Step };  // Sep: a section rule, never selected
+// Multi: one row for several on / off options (opts + bs + optDesc), ticked in a dropdown under the row
+// Acts: one row for several actions (opts + acts + optDesc), picked from the same dropdown. Step: Left / Right go to the
+// previous / next of something (the selected ped). A Toggle can also carry a number (Menu::with): its slider sits left
+// of the switch, Left / Right move it and Enter flips the switch.
 enum class Badge : uint8_t { None, Exp, NA };
 
 struct Item {
@@ -193,7 +214,16 @@ struct Item {
     std::string rightHint;               // what it does, for the footer ("Save Here")
     bool wrap = true;                    // List: past the last option back to the first (noWrap(): stops at the ends)
     std::function<void()> enter;         // List: on select (Enter / A), as opposed to fn after each change (Gamen0ut, #55)
-    bool adjustable() const { return type == Type::Toggle || type == Type::Int || type == Type::Float || type == Type::List; }
+    std::string icon;                    // VICE: Kerosene\icons\<icon>.png drawn before the label
+    std::vector<bool*> bs;               // Multi: each option's switch (opts are the names)
+    std::vector<std::string> optDesc;    // Multi: each option's description, shown while it's highlighted
+    std::vector<std::function<void()>> acts;  // Acts: what each option runs. Multi: run after that option's switch changed (may be empty)
+    std::vector<char> optExp;            // Multi / Acts: this option is experimental
+    std::function<void()> numFn;         // Toggle with a number: after the number changed (fn: after the switch)
+    std::function<void(int)> step;       // Step: -1 the previous, +1 the next
+    bool adjustable() const { return type == Type::Toggle || type == Type::Int || type == Type::Float || type == Type::List || type == Type::Step; }
+    bool numbered() const { return type == Type::Toggle && (i || f); }  // a switch with a slider on its line
+    bool drops() const { return type == Type::Multi || type == Type::Acts; }
 };
 
 struct Menu {
@@ -203,6 +233,8 @@ struct Menu {
     std::vector<Item> items;
     std::function<void(Menu&)> rebuild;  // dynamic menus: run on enter and on ui::refresh()
     std::string filter;                  // search text for long lists
+    std::vector<int> tabList;            // VICE: when set, the Q / E tabs of this section are these pages (not every link on it)
+    std::string tabName;                 // VICE: the label of this page's own (first) tab, when not its title
 
     Menu& action(std::string label, std::string desc, std::function<void()> fn);
     Menu& toggle(std::string label, bool* v, std::string desc, std::function<void()> onChange = {});
@@ -211,9 +243,25 @@ struct Menu {
     Menu& real(std::string label, float* v, float mn, float mx, float step, const char* fmt, std::string desc,
                std::function<void()> onChange = {});
     Menu& list(std::string label, int* idx, std::vector<std::string> opts, std::string desc,
-               std::function<void()> onChange = {});
+                  std::function<void()> onChange = {});
+    // A number on the last item's line (a toggle): its slider is drawn left of the switch.
+    Menu& with(int* v, int mn, int mx, int step, const char* fmt, std::function<void()> onChange = {});
+    Menu& with(float* v, float mn, float mx, float step, const char* fmt, std::function<void()> onChange = {});
+    struct Opt { std::string label; bool* b; std::string desc; std::function<void()> fn = {}; bool exp = false; };
+    // Several on / off options in one row: Enter (A) opens a dropdown with a tick box for each, and All.
+    Menu& multi(std::string label, std::vector<Opt> opts, std::string desc, std::function<void()> onChange = {});
+    struct Act { std::string label, desc; std::function<void()> fn; bool exp = false; };
+    // Several actions in one row: Enter (A) or Right opens a dropdown of them, Enter runs one.
+    Menu& acts(std::string label, std::vector<Act> acts, std::string desc);
+    // Left / Right: the previous / next one; value: which it is now. Enter runs onEnter(), or goes to the next.
+    Menu& step(std::string label, std::function<void(int)> go, std::function<std::string()> value, std::string desc);
+    // A colour (0xRRGGBB, or -1: the theme accent): Enter (A) or Right opens a picker under the row's value box:
+    // a square of shades, the hues and preset swatches, for the mouse (a cursor shows while it's open) or the keys.
+    Menu& colour(std::string label, int* rgb, std::string desc, std::function<void()> onChange = {});
     Menu& link(std::string label, int target, std::string desc, std::function<void()> before = {});
     Menu& info(std::string label, std::string desc, std::function<std::string()> value = {});
+    Menu& section(std::string label);  // a labelled rule between groups of rows (VICE): skipped by Up / Down
+    Menu& icon(std::string name);      // the last item gets Kerosene\icons\<name>.png before its label
     Menu& exp();                       // marks the last item experimental (EXP badge)
     Menu& na();                        // marks the last item unavailable (N/A badge, does nothing)
     Menu& val(std::function<std::string()> v);  // right-hand text for the last item
@@ -231,8 +279,19 @@ void close();
 bool isOpen();
 void refresh();  // re-run the current menu's rebuild()
 int currentMenu();
-void textInput(const std::string& prompt, const std::string& initial, std::function<void(const std::string&)> done);
+// Live results under the typing box: asked for again after every key. Up / Down picks a row, Enter runs it.
+struct Suggestion { std::string label, detail; std::function<void()> run; };
+struct Suggestions {
+    std::vector<Suggestion> rows;
+    std::string group, icon, verb;   // "Vehicles", "vehicle", "spawn"
+    std::string typed, typedVerb;    // a last row that hands the text itself to done ("" none)
+};
+using Suggest = std::function<Suggestions(const std::string& typed)>;
+void textInput(const std::string& prompt, const std::string& initial, std::function<void(const std::string&)> done,
+               Suggest suggest = nullptr);
 bool textInputActive();
+void openSearch();     // VICE: the search palette over the screen (/ in the menu)
+int favourites();      // VICE: the Favourites page (F pins the selected row)
 
 // Input as ViceHook reports it to plugins (keeps working while the game's input is blocked).
 void onKeyboard(DWORD key, WORD repeats, BYTE scan, BOOL ext, BOOL alt, BOOL wasDown, BOOL isUp);
@@ -240,6 +299,7 @@ bool keyDown(int vk);
 bool keyPressed(int vk);  // went down this frame
 
 void tick(double now, float dt);  // input, navigation, menu drawing
+void note(const std::string& text);  // a VICE notification card (util::notify / toast call this)
 bool hidden();                    // clean recording mode: draw nothing
 // Hide From Capture: ask Windows to leave ViceHook's overlay window (the menu, HUDs and visuals) out of screen
 // capture (OBS display capture, screenshots, screen sharing) while you still see it. Windows 10 2004 or later.
@@ -257,14 +317,15 @@ uint32_t accent();
 uint32_t accent2();
 
 struct Settings {
-    float x = 0.030f, y = 0.070f, width = 0.250f;
-    int accent = 5;             // Christmas (Limited), the holiday default
+    float x = 97.f / 1920.f, y = 44.2f / 1080.f, width = 451.f / 1920.f;  // the design demo at 1080p
+    int accent = 0;             // VICE: Neon Pink on AMOLED black
     bool showLogo = true;
     bool snow = true;           // Christmas (and themes with snow=1): falling snow in the banner
     float textNudge = 0.0f;
     bool experimental = true;   // allow features built on unverified natives
     bool cleanMode = false;     // clean recording: hide all Kerosene drawing and notifications
     bool showHints = true;      // footer key hints
+    bool keybindsList = true;   // VICE: the hotkeys and their state, on screen
     bool pricedown = true;      // page titles in Pricedown (Kerosene\pricedown letter images)
     std::string language = "en-US";  // locale file selected for the next plugin reload
     int keys[5] = {0, 0, 0, 0, 0}; // hotkeys by ui::Hotkey; 0: automatic (see hotkey())

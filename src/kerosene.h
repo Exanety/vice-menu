@@ -82,7 +82,7 @@ bool playAsNpc(const Ped& ped);               // waits: worker fiber only (contr
 bool playingAsNpc();                          // you're playing as such an NPC (it's left in the world afterwards)
 const char* npcSwitchBlocked();               // why you can't switch into an NPC now; nullptr when you can
 const char* npcRefused(const Ped& ped);       // why this ped can't be played as; nullptr when it can
-inline constexpr const char* kNpcInScene = "That ped is part of a story scene: Peds > Copy Nearest NPC copies them";  // npcRefused's answer for them
+inline constexpr const char* kNpcInScene = "That ped is part of a story scene: Peds > Nearest NPC > Become a Copy works on them";  // npcRefused's answer for them
 // Despawn and spawn a story character again so the ped is built from the wardrobe.
 // If you are that character, control, position and seat come back to the new ped.
 // Waits: worker fiber only.
@@ -135,7 +135,7 @@ bool supported();       // can be set (game build 1.0.2.1, MSVC build)
 float current();        // the game's value, -1 when it can't be read
 std::string status();   // "69 (the story allows 22 to 69)"
 void tick(double now);
-int buildMenu();
+void row(ui::Menu& m);  // Relationship: its slider and lock (Player menu)
 }  // namespace relation
 namespace player {
 struct State {
@@ -145,6 +145,7 @@ struct State {
     int wanted = 0;
 };
 void runBoost(const Ped& p, float mult, float dt);  // Run Speed, every frame (dt: seconds since the last call)
+void superJumpTick(const Ped& p, bool on, float height, float dt);  // Super Jump, every frame (height in metres); off ends a jump
 State& state();
 void applyOffs(const State& before);  // switch off, once, what was on in `before` but is off now
 bool walletRecord(uint64_t guid[2], uint32_t* qty);  // story wallet (read only): its GUID and the cash it holds
@@ -282,8 +283,9 @@ void rows(ui::Menu& m);           // the Animal Controls rows
 namespace npc       { int buildMenu(); void tick(double now); void drawHud(); void reset(); void select(const Ped& p); Ped selected(); void reloadScenarios(); }  // select / selected: the inspector's ped; reloadScenarios: addons came or went
 // Weather (weather.cpp, 0.9.2): forced now and persistent; Keep also stops the game's weather update.
 namespace weather   { void addItems(int menu); void apply(int i); bool applyName(const std::string& name); void logState(const char* tag); void snowLab(float v); void snowLevelLab(float v); void dumpTypes();
-                      void backToNormal(); void reset(); void tick(double now); }
-namespace world     { int buildWorld(); int buildTime(); int buildMission(); void tick(double now); void reset(); void labArea(float r, uint32_t flags); }
+                      void backToNormal(); void reset(); void tick(double now);
+                      int buildEffects(); void clearEffect(); }  // Screen Effects (Visuals)
+namespace world     { int buildWorld(); int buildTime(); void tick(double now); void reset(); void labArea(float r, uint32_t flags); }
 namespace freecam {
 int buildMenu();
 void tick(double now, float dt);
@@ -295,9 +297,25 @@ bool ghostOn();
 bool position(Vector3* out);  // camera position while active
 void recoverAfterReload();
 }  // namespace freecam
+// Camera Distance: the gameplay camera brought closer to you on foot (closecam.cpp).
+namespace closecam {
+void row(ui::Menu& m);        // the Camera Distance row (Peds)
+void tick(double now, float dt);
+void release();               // give the camera back now (freecam wants it); it returns by itself later
+void off();                   // release, and back to 100%
+void recoverAfterReload();
+}  // namespace closecam
+// Handling: grip, drift, brakes, handbrake, steering and ride height of the vehicle you drive (handling.cpp).
+// Build 1.0.2.1 only, checked and guarded.
+namespace handling {
+int buildMenu();
+void tick(double now);
+void off();                   // every value back, and the sliders to normal
+void shutdown();              // DllMain detach: the values back (no natives, no game calls)
+}  // namespace handling
 // Noclip: fly you (or the vehicle you're in) through everything; really moves you (noclip.cpp).
 namespace noclip {
-void toggleRow(ui::Menu& m);  // Noclip, Noclip Speed, Noclip Transparency rows (Player menu)
+void toggleRow(ui::Menu& m);  // Noclip with its speed slider (Player menu)
 void tick(double now, float dt);
 void drawHud();
 bool active();
@@ -312,7 +330,7 @@ bool on();
 void set(bool want);
 int mode();                     // the game's current view: 0 third person, 2 first person, -1 unknown
 std::string status();
-void rows(ui::Menu& m);         // First Person, First Person In Vehicles, First Person View (Player menu)
+void rows(ui::Menu& m);         // First Person, First Person In Vehicles (Player menu)
 void tick(double now);
 void off();                     // switch off and put the game's camera back
 void shutdown();                // DllMain detach: put the game back, nothing else
@@ -493,6 +511,9 @@ std::string list(const std::vector<uint32_t>& categories);
 namespace bodyshape {
 int buildMenu();                       // the Body Shape page (linked from the Wardrobe)
 bool supported(std::string* why = nullptr);
+// The bones of any ped, for Ped ESP's skeletons: read only, through the same checked, guarded bone routines.
+bool bonesSupported(std::string* why = nullptr);
+uint32_t bones(const Ped& p, engine::Vec3 (&at)[engine::ped::kBones]);  // bit i: bone i found
 void tick(double now);                 // UI fiber, every frame: holds what is set (nothing when nothing is)
 void off();                            // Unload Kerosene: the character's own body back, settings saved
 void shutdown(bool processExit);       // DllMain detach: our pose callbacks off (no game calls; waits unless the game is exiting)
@@ -557,3 +578,19 @@ bool giveItem(const Ped& p, uint32_t item, int count, std::string* why);
 bool giveItemRaw(const Ped& p, uint32_t item, uint64_t c3, uint64_t c4, uint64_t c5, std::string* why);              // waits: worker fiber only
 int slot();
 }
+// Extras (extras.cpp): proofs, never drown, super jump, vehicle controls, quick teleports, nearby-ped orders.
+namespace extras {
+// rows and options for other pages
+void proofsRow(ui::Menu& m);               // Player: Damage Proofs
+void jumpRow(ui::Menu& m);                 // Player: Super Jump with its height
+ui::Menu::Opt vitalsOpt();                 // Player > Unlimited
+std::vector<ui::Menu::Opt> bodyOpts();     // Player > Body
+std::vector<ui::Menu::Act> playerActs();   // Player > Quick Actions
+void controlRows(ui::Menu& m);             // Vehicle > Options: engine and doors, lights, tricks, auto-drive
+void carHop();
+void wash();
+void nearbyRows(ui::Menu& m);              // NPCs: everyone around you
+void addTeleportRows(ui::Menu& m);         // World > Bookmarks
+void tick(double now);
+void reset();
+}  // namespace extras

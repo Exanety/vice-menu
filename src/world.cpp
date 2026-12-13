@@ -242,10 +242,19 @@ void revealMap() {
 
 // ---- time & weather ----
 float g_speed = 1.0f;
-int g_speedPreset = 0;
-const float kSpeeds[] = {1.0f, 0.5f, 0.25f, 0.1f};
-const char* const kSpeedNames[] = {"1.0x (normal)", "0.5x", "0.25x", "0.1x"};
 int g_hour = 12, g_minute = 0;
+double g_nextClockRead = 0;
+void setClock() {
+    CLOCK::SET_CLOCK_TIME(g_hour, g_minute, 0, FALSE);
+    g_nextClockRead = util::now() + 1.5;
+}
+// The sliders show the game's own clock while the menu is open.
+void readClock(double now) {
+    if (!ui::isOpen() || now < g_nextClockRead) return;
+    g_nextClockRead = now + 0.5;
+    const int h = CLOCK::GET_CLOCK_HOURS(), m = CLOCK::GET_CLOCK_MINUTES();
+    if (h >= 0 && h < 24 && m >= 0 && m < 60) g_hour = h, g_minute = m / 5 * 5;
+}
 bool g_clockFrozen = false;
 // Weather: weather.cpp (0.9.2).
 
@@ -285,51 +294,51 @@ void reset() {
 int buildWorld() {
     int id = ui::create("World", "world");
     ui::get(id)
-        .list("Clear Radius", &g_clearR, names(kClearNames), "How far around you Clear Area and Keep Area Clear reach.")
-        .list("Clear What", &g_clearWhat, names(kClearWhatNames),
-              "Everything: peds, vehicles, and (with Experimental Options on) the game's own area clear for fires, "
-              "projectiles and debris. Peds: people only. Vehicles: vehicles and the people in them.")
-        .action("Clear Area",
-                "Removes the peds and vehicles around you, also the ones you spawned with Kerosene. Keeps you, your "
-                "bodyguards, anyone riding with you and your current and last vehicle. The notification says how many "
-                "went. New ones keep arriving: set the densities to None to keep it empty.",
-                [] { clearNow(); })
-        .toggle("Spare Story Missions", &g_spareMission,
-                "Leaves a story mission's own characters and vehicles alone, so Clear Area can't break a mission. If "
-                "Clear Area keeps everything, switch this off (and tell us: ViceHook.log has a 'world: clear' line).")
-        .exp()
-        .toggle("Keep Area Clear", &g_keepClear,
-                "Clears the area again every 1.5 s while you move (same radius and keeps as Clear Area), silently.")
-        .toggle("Freeze Traffic & Peds", &g_freeze,
-                "Freezes every ped and vehicle around you (rescanned every second, 80 m). Switching it off unfreezes them all. "
-                "Not your bodyguards or anyone in your vehicle.",
-                [] { if (!g_freeze) unfreezeAll(); })
-        .toggle("Riot Mode", &g_riot,
-                "Arms the peds around you and sets them on each other (not your bodyguards). Off: they calm down (tasks cleared).",
-                [] { if (!g_riot) stopRiot(); })
-        .toggle("Riot Includes You", &g_riotPlayer, "Rioters may target you too.")
-        .list("Traffic Density", &g_traffic, names(kDensityNames),
-              "How many new cars the game creates (moving and parked), held every frame. Cars already there stay: use "
-              "Clear Area. Above Normal the game may cap it.")
-        .exp()
-        .list("Pedestrian Density", &g_peds, names(kDensityNames),
-              "How many new people the game creates (walking, ambient and scenario), held every frame. People already "
-              "there stay: use Clear Area. Above Normal the game may cap it.")
-        .exp()
-        .toggle("Peds Flee From You", &g_flee, "Every ambient ped runs from you (held every frame).")
-        .exp()
-        .toggle("No Random Police", &g_noCops,
-                "No ambient police are created (patrols). Police sent after a wanted level still come.",
-                [] { PED::SET_CREATE_RANDOM_COPS(g_noCops ? FALSE : TRUE); })
-        .exp()
-        .list("Gravity", &g_gravity, names(kGravity), "World gravity level. Turn Everything Off sets it back to Normal.",
-              [] { MISC::SET_GRAVITY_LEVEL(g_gravity); })
-        .exp()
-        .action("Reveal Map",
-                "Clears the fog from the whole pause map, in a few seconds. Press it twice: this can't be undone. It's saved with "
-                "your game, and the game can only bring the fog back for the entire map at once, places you explored yourself "
-                "included.",
-                [] { revealMap(); });
+        .section("Clear Area")
+        .list("Clear Area", &g_clearWhat, names(kClearWhatNames),
+              "Pick what goes and press Enter (A). You, your bodyguards, your passengers and your last vehicle stay.")
+        .onEnter([] { clearNow(); })
+        .list("Clear Radius", &g_clearR, names(kClearNames), "How far around you Clear Area reaches.")
+        .multi("While Clearing", {
+            {"Keep Area Clear", &g_keepClear, "Clears the area again every 1.5 s while you move (same radius and keeps as Clear Area), silently."},
+            {"Spare Missions", &g_spareMission, "Leaves a story mission's own characters and vehicles alone, so Clear Area can't break a mission. If "
+             "Clear Area keeps everything, switch this off (and tell us: ViceHook.log has a 'world: clear' line).", {}, true}},
+            "Keep clearing as you move, and leave a mission's own characters alone.")
+        .section("Traffic & People")
+        .list("Traffic Density", &g_traffic, names(kDensityNames), "How many new cars the game creates (moving and parked), held every frame. Cars already there stay: use "
+            "Clear Area. Above Normal the game may cap it.").exp()
+        .list("Pedestrian Density", &g_peds, names(kDensityNames), "How many new people the game creates (walking, ambient and scenario), held every frame. People already "
+            "there stay: use Clear Area. Above Normal the game may cap it.").exp()
+        .multi("Behaviour", {
+            {"Freeze Everything", &g_freeze, "Freezes every ped and vehicle around you (rescanned every second, 80 m). Switching it off unfreezes them all. "
+             "Not your bodyguards or anyone in your vehicle.",
+             [] { if (!g_freeze) unfreezeAll(); }},
+            {"Flee From You", &g_flee, "Every ambient ped runs from you (held every frame).", {}, true},
+            {"No Patrols", &g_noCops, "No ambient police are created (patrols). Police sent after a wanted level still come.",
+             [] { PED::SET_CREATE_RANDOM_COPS(g_noCops ? FALSE : TRUE); }, true},
+            {"Riot Mode", &g_riot, "Arms the peds around you and sets them on each other (not your bodyguards). Off: they calm down (tasks cleared).",
+             [] { if (!g_riot) stopRiot(); }},
+            {"Riot Includes You", &g_riotPlayer, "Rioters may target you too."}},
+            "Freeze them, scare them, start a riot, or keep police patrols away.")
+        .section("Map & Story")
+        .list("Gravity", &g_gravity, names(kGravity), "World gravity level. Turn Everything Off sets it back to Normal.", [] { MISC::SET_GRAVITY_LEVEL(g_gravity); }).exp()
+        .action("Reveal Map", "Clears the fog from the whole pause map, in a few seconds. Press it twice: this can't be undone. It's saved with "
+            "your game, and the game can only bring the fog back for the entire map at once, places you explored yourself "
+            "included.", [] { revealMap(); })
+        .action("Force Mission Fail", "GTA VI has no mission-abort native, so this fails the active mission the way the game does: you get "
+                "wasted (God Mode is switched off first) and the game's fail screen offers its retry / skip options. "
+                "Press twice to confirm.", [] {
+                    double t = util::now();
+                    if (t > g_failArmed) {
+                        g_failArmed = t + 3.0;
+                        return util::notify("Press Force Mission Fail again within 3 s to confirm");
+                    }
+                    g_failArmed = 0;
+                    player::State before = player::state();
+                    player::state().god = false;
+                    player::applyOffs(before);
+                    ENTITY::SET_ENTITY_HEALTH(game::me(), 0, Entity{}, FALSE, FALSE);
+                }).exp();
     return id;
 }
 
@@ -353,49 +362,21 @@ void labArea(float r, uint32_t flags) {
 int buildTime() {
     int id = ui::create("Time & Weather", "time_weather");
     ui::get(id)
-        .list("Slow Motion Preset", &g_speedPreset, names(kSpeedNames), "Game speed presets.", [] { g_speed = kSpeeds[g_speedPreset]; })
-        .real("Game Speed", &g_speed, 0.1f, 1.0f, 0.05f, "%.2fx", "Fine control of game speed (MISC::SET_TIME_SCALE, held every frame).")
-        .integer("Time of Day", &g_hour, 0, 23, 1, "%02d:00", "Scrub the clock: the game follows as you scroll.",
-                 [] { CLOCK::SET_CLOCK_TIME(g_hour, g_minute, 0, FALSE); })
-        .integer("Minute", &g_minute, 0, 55, 5, ":%02d", "Fine-tune the minute.", [] { CLOCK::SET_CLOCK_TIME(g_hour, g_minute, 0, FALSE); })
-        .action("Morning 07:00", "", [] { g_hour = 7; g_minute = 0; CLOCK::SET_CLOCK_TIME(7, 0, 0, FALSE); })
-        .action("Noon 12:00", "", [] { g_hour = 12; g_minute = 0; CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE); })
-        .action("Sunset 19:00", "", [] { g_hour = 19; g_minute = 0; CLOCK::SET_CLOCK_TIME(19, 0, 0, FALSE); })
-        .action("Midnight 00:00", "", [] { g_hour = 0; g_minute = 0; CLOCK::SET_CLOCK_TIME(0, 0, 0, FALSE); })
-        .toggle("Freeze Clock", &g_clockFrozen, "Stops time from passing.", [] { CLOCK::PAUSE_CLOCK(g_clockFrozen ? TRUE : FALSE, FALSE); });
+        .section("Time")
+        .toggle("Time of Day", &g_clockFrozen, "Left / Right move the clock, and the game follows. The switch freezes it there.",
+                [] { CLOCK::PAUSE_CLOCK(g_clockFrozen ? TRUE : FALSE, FALSE); })
+        .with(&g_hour, 0, 23, 1, "%02d:00", setClock)
+        .integer("Minute", &g_minute, 0, 55, 5, ":%02d", "Fine-tune the minute.", setClock)
+        .real("Game Speed", &g_speed, 0.1f, 1.0f, 0.05f, "%.2fx", "Slow motion: 1x is normal. Held every frame.")
+        .section("Weather");
     weather::addItems(id);
-    return id;
-}
-
-int buildMission() {
-    int id = ui::create("Mission", "mission");
-    ui::get(id)
-        .action("Force Mission Fail (Wasted)",
-                "GTA VI has no mission-abort native, so this fails the active mission the way the game does: you get "
-                "wasted (God Mode is switched off first) and the game's fail screen offers its retry / skip options. "
-                "Press twice to confirm.",
-                [] {
-                    double t = util::now();
-                    if (t > g_failArmed) {
-                        g_failArmed = t + 3.0;
-                        return util::notify("Press Force Mission Fail again within 3 s to confirm");
-                    }
-                    g_failArmed = 0;
-                    player::State before = player::state();
-                    player::state().god = false;
-                    player::applyOffs(before);
-                    ENTITY::SET_ENTITY_HEALTH(game::me(), 0, Entity{}, FALSE, FALSE);
-                }).exp()
-        .action("Abort Mission Directly",
-                "Not possible yet: no mission, checkpoint or script-flow native has been identified in GTA VI 1.0.2.1. "
-                "Force Mission Fail is the working route.", {}).na()
-        .action("Skip to Next Checkpoint", "Not possible yet: no checkpoint native in this build.", {}).na();
     return id;
 }
 
 void tick(double now) {
     Ped me = game::me();
     if (!me.valid()) return;
+    readClock(now);
     // Every frame. SET_TIME_SCALE is held while slowed (as ViceMenu does) and set back to 1.0 once.
     static bool s_slowed = false;
     if (std::fabs(g_speed - 1.f) > 0.001f) { MISC::SET_TIME_SCALE(g_speed); s_slowed = true; }

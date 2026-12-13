@@ -35,6 +35,16 @@ namespace instance { bool otherCopyOwns() { return false; } }
 static bool g_inDriverSeat = false;
 namespace game { bool driverSeat() { return g_inDriverSeat; } }
 
+// ---- a raw input report, as GetRawInputData hands it out ---------------------------------------------------------
+static RAWINPUT g_raw;
+static UINT WINAPI fRawData(HRAWINPUT, UINT, void* data, UINT* size, UINT header) {
+    if (!data || header != sizeof(RAWINPUTHEADER)) return UINT(-1);
+    const UINT n = g_raw.header.dwType == RIM_TYPEMOUSE ? UINT(sizeof(RAWINPUTHEADER) + sizeof(RAWMOUSE)) : UINT(sizeof(RAWINPUTHEADER) + sizeof(RAWKEYBOARD));
+    memcpy(data, &g_raw, n);
+    *size = n;
+    return n;
+}
+
 // ---- a layer's GameInput: IGameInput (slot 2 Release, 4 GetCurrentReading) and a reading (slot 2, 22) ------------
 static int g_releases = 0, g_creates = 0;
 static ULONG WINAPI fRelease(void*) { ++g_releases; return 0; }
@@ -245,6 +255,43 @@ int main(int argc, char** argv) {
     wchar_t dll[MAX_PATH];
     GetModuleFileNameW(nullptr, dll, MAX_PATH);
     wcscpy(wcsrchr(dll, L'\\') + 1, L"fake_layer.dll");
+    {  // raw input (Vodka's mouse look): the mouse kept while the menu has the cursor, its button releases let through
+        void* slot = reinterpret_cast<void*>(&fRawData);
+        CHECK(pads::putKeyStub(&slot, pads::kKeyRaw) && slot != reinterpret_cast<void*>(&fRawData), "a raw input import gets its stub");
+        auto get = reinterpret_cast<UINT(WINAPI*)(HRAWINPUT, UINT, void*, UINT*, UINT)>(slot);
+        RAWINPUT r;
+        UINT n = 0;
+        auto mouseReport = [&](USHORT buttons) {
+            g_raw = {};
+            g_raw.header.dwType = RIM_TYPEMOUSE;
+            g_raw.data.mouse.lLastX = 7;
+            g_raw.data.mouse.lLastY = -3;
+            g_raw.data.mouse.usButtonFlags = buttons;
+            r = {};
+            n = sizeof(r);
+            return get(nullptr, RID_INPUT, &r, &n, sizeof(RAWINPUTHEADER)) == 48;
+        };
+        CHECK(mouseReport(RI_MOUSE_LEFT_BUTTON_DOWN) && r.data.mouse.lLastX == 7 && r.data.mouse.lLastY == -3 && r.data.mouse.usButtonFlags == RI_MOUSE_LEFT_BUTTON_DOWN,
+              "the mouse passes through while nothing is kept");
+        pads::block(pads::kBlockMenuKeys);
+        pads::publishKeys();
+        CHECK(mouseReport(0) && r.data.mouse.lLastX == 7, "the open menu alone leaves the mouse to the game");
+        pads::block(pads::kBlockMenuKeys | pads::kBlockMouse);
+        pads::publishKeys();
+        CHECK(mouseReport(RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_UP | RI_MOUSE_WHEEL) && r.data.mouse.lLastX == 0 && r.data.mouse.lLastY == 0 &&
+                  r.data.mouse.usButtonFlags == RI_MOUSE_RIGHT_BUTTON_UP, "colour picker open: no movement, press or wheel, only releases");
+        g_raw = {};
+        g_raw.header.dwType = RIM_TYPEKEYBOARD;
+        g_raw.data.keyboard.VKey = VK_UP;
+        n = sizeof(r);
+        get(nullptr, RID_INPUT, &r, &n, sizeof(RAWINPUTHEADER));
+        const bool up = r.data.keyboard.VKey == 0xFF;
+        g_raw.data.keyboard.VKey = 'W';
+        get(nullptr, RID_INPUT, &r, &n, sizeof(RAWINPUTHEADER));
+        CHECK(up && r.data.keyboard.VKey == 'W', "and the keys as before: the menu's kept, W let through");
+        Sleep(450);
+        CHECK(mouseReport(0) && r.data.mouse.lLastX == 7, "the mouse is the game's again 0.4 s later");
+    }
     HMODULE layer = LoadLibraryW(dll);
     CHECK(layer != nullptr, "fake_layer.dll (imports XInput like VIctory) loaded");
     if (layer) {

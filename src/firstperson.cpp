@@ -426,9 +426,6 @@ void rows(ui::Menu& m) {
              "when you get out.",
              [] { saveSettings(); });
     if (!ok) m.na();
-    m.info("First Person View", "What the camera is doing: Off, First person, Paused (freecam or vehicle), or Finding camera "
-           "for a moment right after you switch it on.", [] { return status(); });
-    if (!ok) m.na();
 }
 
 void lab(const std::string& sub) {

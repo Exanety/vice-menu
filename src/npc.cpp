@@ -48,7 +48,7 @@ namespace {
 bool needSel() {
     if (game::exists(g_sel)) return true;
     g_sel = Ped{};
-    util::notify("Select a ped first (Next Ped, or aim at one and use Select Aimed Ped)");
+    util::notify("Select a ped first (Selected: Left / Right, or aim at one and use Select Aimed Ped)");
     return false;
 }
 
@@ -117,7 +117,7 @@ void reloadScenarios() {
         if (it.type != ui::Type::List || it.i != &g_scenario) continue;  // by its value, not its label (labels are translated)
         it.opts.clear();
         for (auto& s : g_scenarios) it.opts.push_back(s.first);
-        if (it.opts.empty()) it.opts.push_back("(none: see scenarios.txt)");
+        if (it.opts.empty()) it.opts.push_back("None yet");
         if (g_scenario >= int(it.opts.size())) g_scenario = 0;
     }
 }
@@ -129,127 +129,140 @@ int buildMenu() {
     std::vector<std::string> sets(game::kWeaponSetNames, game::kWeaponSetNames + game::kWeaponSetCount);
     std::vector<std::string> scen;
     for (auto& s : g_scenarios) scen.push_back(s.first);
-    if (scen.empty()) scen.push_back("(none: see scenarios.txt)");
+    if (scen.empty()) scen.push_back("None yet");
 
-    ui::get(id)
-        .toggle("Scan Nearby Peds", &g_scan, "Keep a list of the peds around you, refreshed every second, to cycle through.")
-        .integer("Scan Radius", &g_radius, 5, 150, 5, "%d m", "How far the scan looks.")
-        .action("Next Ped", "Select the next ped in the scan (nearest first).", [] { select(+1); })
-        .val([] { int i = selIndex(); return g_list.empty() ? std::string("0 found") : util::fmt("%d / %zu", i + 1, g_list.size()); })
-        .action("Previous Ped", "Select the previous ped in the scan.", [] { select(-1); })
+    ui::Menu& m = ui::get(id);
+    m.toggle("Scan Nearby Peds", &g_scan, "Keeps a list of the peds around you, refreshed every second, to go through below. "
+             "Left / Right set how far it looks.")
+        .with(&g_radius, 5, 150, 5, "%d m")
+        .step("Selected", [](int dir) { select(dir); },
+              [] { const int i = selIndex(); return selName() + (i >= 0 ? util::fmt("  %d / %zu", i + 1, g_list.size()) : std::string()); },
+              "The ped your commands go to. Left / Right: the previous / next one in the scan, nearest first.")
         .action("Select Aimed Ped", "Select the ped you aimed at: aim at them, open the menu and press this (within 20 s).", [] {
             Entity e = game::recentAimedPed(20.0);
             if (!game::isPed(e) || PED::IS_PED_A_PLAYER(e)) return util::notify("Aim at a ped first");
             g_sel = e;
             util::notify("Selected %s", selName().c_str());
         })
-        .toggle("3D Selection Marker", &g_marker, "Floating marker above the selected ped, with its name and distance.")
-        .info("Selected", "The ped your commands go to.", [] { return selName(); })
-        .toggle("Lock Tasks", &g_lockTasks, "Stop ambient reactions from cancelling the commands below.")
-        // ---- control ----
-        .action("Freeze", "Pin the selected ped in place.", [] { if (needSel()) ENTITY::FREEZE_ENTITY_POSITION(g_sel, TRUE); })
-        .action("Unfreeze", "Release a frozen ped.", [] { if (needSel()) ENTITY::FREEZE_ENTITY_POSITION(g_sel, FALSE); })
-        .action("Clone", "Create a copy of the selected ped next to it (same model).", [] {
-            if (!needSel()) return;
-            uint64_t key = game::modelOf(g_sel);
-            Vector3 pos = game::offset(g_sel, 1.5f, 0.f, 0.f);
-            float h = game::heading(g_sel);
-            jobs::post("Cloning ped", [key, pos, h] {
-                Ped c;
-                game::loadModel(key, 4000);
-                bool ok = game::createPed(key, pos, h, &c);
-                game::releaseModel(key);
-                if (ok) util::notify("Cloned");
-                else util::notify("Couldn't clone this ped (ViceHook.log)");
-            });
-        })
-        .action("Delete", "Remove the selected ped from the world.", [] {
-            if (!needSel()) return;
-            Ped p = g_sel;
-            util::notify(game::deleteEntity(p) ? "Deleted" : "The game kept this ped (mission peds can refuse)");
-            if (!game::exists(g_sel)) g_sel = Ped{};
-        })
-        .action("Bring to Me", "Move the selected ped in front of you.", [] {
-            if (needSel()) game::teleport(g_sel, game::offset(game::me(), 0.f, 2.0f, 0.f));
-        })
-        .action("Play As Selected Ped", "Take over the selected ped and play as them (not story characters, a story scene's "
-                "cast, your bodyguards, animals or anyone in a vehicle: Peds > Copy Nearest NPC copies them). Peds > Restore Original Character brings you back; they stay in the world.", [] {
-            if (needSel()) peds::playAs(g_sel);
-        })
-        .action("Go to Ped", "Move yourself next to the selected ped.", [] {
-            if (!needSel()) return;
-            bookmarks::rememberSpot();
-            game::teleport(game::mover(), game::offset(g_sel, 0.f, -2.0f, 0.f));
-        })
-        // ---- weapons ----
-        .list("Weapon Set", &g_weaponSet, sets, "Which of the game's weapon sets to hand over.")
-        .action("Give Weapons", "Give the selected ped the weapon set above (replaces what it carries).", [] {
+        .multi("While Selected", {
+            {"Marker", &g_marker, "Floating marker above the selected ped, with its name and distance."},
+            {"Lock Tasks", &g_lockTasks, "Stop ambient reactions from cancelling your orders."}},
+            "A marker above the selected ped, and no reactions of its own that cancel your orders.")
+        .section("Selected Ped")
+        .acts("Actions", {
+            {"Bring to Me", "Move the selected ped in front of you.",
+             [] {
+                 if (needSel()) game::teleport(g_sel, game::offset(game::me(), 0.f, 2.0f, 0.f));
+             }},
+            {"Go to Them", "Move yourself next to the selected ped.",
+             [] {
+                 if (!needSel()) return;
+                 bookmarks::rememberSpot();
+                 game::teleport(game::mover(), game::offset(g_sel, 0.f, -2.0f, 0.f));
+             }},
+            {"Play As Them", "Take over the selected ped and play as them (not story characters, a story scene's "
+             "cast, your bodyguards, animals or anyone in a vehicle: Peds > Nearest NPC > Become a Copy works on them). Peds > Restore Original Character brings you back; they stay in the world.",
+             [] {
+                 if (needSel()) peds::playAs(g_sel);
+             }},
+            {"Clone", "Create a copy of the selected ped next to it (same model).",
+             [] {
+                 if (!needSel()) return;
+                 uint64_t key = game::modelOf(g_sel);
+                 Vector3 pos = game::offset(g_sel, 1.5f, 0.f, 0.f);
+                 float h = game::heading(g_sel);
+                 jobs::post("Cloning ped", [key, pos, h] {
+                     Ped c;
+                     game::loadModel(key, 4000);
+                     bool ok = game::createPed(key, pos, h, &c);
+                     game::releaseModel(key);
+                     if (ok) util::notify("Cloned");
+                     else util::notify("Couldn't clone this ped (ViceHook.log)");
+                 });
+             }},
+            {"Freeze", "Pin the selected ped in place.",
+             [] { if (needSel()) ENTITY::FREEZE_ENTITY_POSITION(g_sel, TRUE); }},
+            {"Unfreeze", "Release a frozen ped.",
+             [] { if (needSel()) ENTITY::FREEZE_ENTITY_POSITION(g_sel, FALSE); }},
+            {"Delete", "Remove the selected ped from the world.",
+             [] {
+                 if (!needSel()) return;
+                 Ped p = g_sel;
+                 util::notify(game::deleteEntity(p) ? "Deleted" : "The game kept this ped (mission peds can refuse)");
+                 if (!game::exists(g_sel)) g_sel = Ped{};
+             }}},
+            "Bring, go to, play as, clone, freeze or delete the selected ped.")
+        .acts("Orders", {
+            {"Flee From You", "The selected ped runs away from you.",
+             [] {
+                 if (!needSel()) return;
+                 hold(g_sel);
+                 TASK::TASK_FLEE_PED(g_sel, game::me(), 0, 0);
+             }},
+            {"Attack You", "The selected ped fights you.",
+             [] {
+                 if (!needSel()) return;
+                 hold(g_sel);
+                 TASK::TASK_COMBAT_PED(g_sel, game::me(), 0, 0, 0, 0);
+             }},
+            {"Attack Nearest Ped", "The selected ped fights the ped closest to it.",
+             [] {
+                 if (!needSel()) return;
+                 Ped target;
+                 for (const Ped& p : game::nearbyPeds(60.f, 16))
+                     if (p != g_sel) { target = p; break; }
+                 if (!target.valid()) return util::notify("No other ped nearby");
+                 hold(g_sel);
+                 TASK::TASK_COMBAT_PED(g_sel, target, 0, 0, 0, 0);
+             }},
+            {"Hands Up", "Hands up, facing you, for 10 seconds.",
+             [] {
+                 if (!needSel()) return;
+                 hold(g_sel);
+                 TASK::TASK_HANDS_UP(g_sel, 10000, game::me(), -1, 0);
+             }},
+            {"Cower", "Cower from you for 10 seconds.",
+             [] {
+                 if (!needSel()) return;
+                 hold(g_sel);
+                 TASK::TASK_COWER(g_sel, 10000, game::me(), 0);
+             }, true},
+            {"Jump", "Jump on the spot.",
+             [] { if (needSel()) TASK::TASK_JUMP(g_sel, TRUE); }, true},
+            {"Wander", "Walk around normally.",
+             [] {
+                 if (!needSel()) return;
+                 TASK::TASK_WANDER_STANDARD(g_sel, 10.f, 10);
+             }, true},
+            {"Stand Still", "Stop and stand for 15 seconds.",
+             [] { if (needSel()) TASK::TASK_STAND_STILL(g_sel, 15000); }, true},
+            {"Clear Tasks", "Cancel whatever the ped is doing.",
+             [] {
+                 if (!needSel()) return;
+                 PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(g_sel, FALSE);
+                 TASK::CLEAR_PED_TASKS(g_sel, FALSE, FALSE);
+             }, true}},
+            "What the selected ped does.")
+        .list("Give Weapons", &g_weaponSet, sets, "Pick one of the game's weapon sets and press Enter (A): the selected ped gets it "
+              "(it replaces what it carries).")
+        .onEnter([] {
             if (!needSel()) return;
             game::giveWeaponSet(g_sel, g_weaponSet);
             util::notify("Gave the %s set", game::kWeaponSetNames[g_weaponSet]);
         })
-        // ---- behaviour ----
-        .action("Flee From You", "The selected ped runs away from you.", [] {
-            if (!needSel()) return;
-            hold(g_sel);
-            TASK::TASK_FLEE_PED(g_sel, game::me(), 0, 0);
-        })
-        .action("Attack You", "The selected ped fights you.", [] {
-            if (!needSel()) return;
-            hold(g_sel);
-            TASK::TASK_COMBAT_PED(g_sel, game::me(), 0, 0, 0, 0);
-        })
-        .action("Attack Nearest Ped", "The selected ped fights the ped closest to it.", [] {
-            if (!needSel()) return;
-            Ped target;
-            for (const Ped& p : game::nearbyPeds(60.f, 16))
-                if (p != g_sel) { target = p; break; }
-            if (!target.valid()) return util::notify("No other ped nearby");
-            hold(g_sel);
-            TASK::TASK_COMBAT_PED(g_sel, target, 0, 0, 0, 0);
-        })
-        .action("Hands Up", "Hands up, facing you, for 10 seconds.", [] {
-            if (!needSel()) return;
-            hold(g_sel);
-            TASK::TASK_HANDS_UP(g_sel, 10000, game::me(), -1, 0);
-        })
-        .action("Cower", "Cower from you for 10 seconds.", [] {
-            if (!needSel()) return;
-            hold(g_sel);
-            TASK::TASK_COWER(g_sel, 10000, game::me(), 0);
-        }).exp()
-        .action("Jump", "Jump on the spot.", [] { if (needSel()) TASK::TASK_JUMP(g_sel, TRUE); }).exp()
-        .action("Wander", "Walk around normally.", [] {
-            if (!needSel()) return;
-            TASK::TASK_WANDER_STANDARD(g_sel, 10.f, 10);
-        }).exp()
-        .action("Stand Still", "Stop and stand for 15 seconds.", [] { if (needSel()) TASK::TASK_STAND_STILL(g_sel, 15000); }).exp()
-        .action("Clear Tasks", "Cancel whatever the ped is doing.", [] {
-            if (!needSel()) return;
-            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(g_sel, FALSE);
-            TASK::CLEAR_PED_TASKS(g_sel, FALSE, FALSE);
-        }).exp()
-        .list("Scenario", &g_scenario, scen,
-              "Scenarios from Kerosene\\scenarios.txt. Their GTA VI names aren't public yet: capture real ones with the "
-              "ViceHook console (trace TASK_START_SCENARIO*) and add them there.")
-        .action("Play Scenario", "Start the scenario above on the selected ped.", [] {
+        .list("Play Scenario", &g_scenario, scen,
+              "Pick one and press Enter (A): the selected ped plays it. From Kerosene\\scenarios.txt; add more there.")
+        .onEnter([] {
             if (!needSel()) return;
             if (g_scenarios.empty()) return util::notify("No scenarios in Kerosene\\scenarios.txt yet");
             hold(g_sel);
             TASK::TASK_START_SCENARIO_IN_PLACE_HASH(g_sel, g_scenarios[size_t(g_scenario)].second, 0, TRUE, 0, -1.0f, FALSE);
         }).exp()
-        .action("Play Animation",
-                "Not possible yet: GTA VI 1.0.2.1 has no animation task native (no TASK_PLAY_ANIM among the 6,829 known). "
-                "Use the behaviour commands and scenarios above.", {}).na()
-        // ---- appearance ----
-        .action("Next Outfit", "Swap the selected ped for the same character in its next outfit variant (_00 -> _01).",
-                [] { swapAppearance(+1); })
-        .action("Previous Outfit", "Swap the selected ped for its previous outfit variant.", [] { swapAppearance(-1); })
-        .link("Clothing", wardrobe::pedClothingMenu(),
-              "Put any piece from the wardrobe catalog on the selected ped (tops, pants, shoes, hats, glasses, hair...), take "
-              "pieces off again, or take everything off. Each piece is loaded by the game and goes on where the ped stands.",
-              [] { if (game::exists(g_sel)) wardrobe::pedClothingFor(g_sel, ""); })
-        .exp();
+        .step("Outfit", [](int dir) { swapAppearance(dir); }, {},
+              "Left / Right: swap the selected ped for the same character in its previous / next outfit variant (_00 -> _01).")
+        .link("Clothing", wardrobe::pedClothingMenu(), "Put any piece from the wardrobe catalog on the selected ped (tops, pants, shoes, hats, glasses, hair...), take "
+            "pieces off again, or take everything off. Each piece is loaded by the game and goes on where the ped stands.", [] { if (game::exists(g_sel)) wardrobe::pedClothingFor(g_sel, ""); }).exp();
+    extras::nearbyRows(m);
     return id;
 }
 

@@ -1,5 +1,9 @@
-Third-party material in Kerosene
-================================
+Third-party material in VICE Menu
+=================================
+
+Kerosene (MIT) - https://github.com/ACDevkit/Kerosene
+  VICE Menu is a modified version of Kerosene 0.10.2-alpha, by ACDevkit and the Kerosene contributors. Licence: LICENSE.
+  The notes below are Kerosene's own. VICE Menu ships no binaries, so the parts about zips and DLLs apply to Kerosene.
 
 ViceHook (MIT) - https://github.com/0x000NULL/vicehook
   ViceHook.dll and, in the larp zip, bin\xinput1_4.dll (ViceHook's loader for larp) are built from the

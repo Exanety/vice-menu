@@ -815,86 +815,100 @@ int buildMenu() {
     weaponsL.push_back("Unarmed");
 
     ui::get(id).rebuild = [presets, weaponsL, health](ui::Menu& m) {
-        m.list("Guard Type", &g_preset, presets, "Who you hire. Mixed outfits where the game has more than one. No police: in this game they turn on you when you're wanted.")
-            .list("Weapons", &g_weapon, weaponsL, "The game's weapon loadout each new guard carries.")
-            .list("Toughness", &g_health, health, "Health of every guard, applied to the ones you have too.", [] { applyHealth(); })
-            .integer("Squad Size", &g_count, 1, kMax, 1, "%d", "How many Spawn Squad hires.")
-            .action("Spawn Squad", "Hire the squad above. They spawn in formation around you, or in your vehicle's free seats.",
-                    [] { spawn(g_count); })
-            .val([] { return util::fmt("%d / %d", alive(), kMax); })
-            .action("Spawn One Bodyguard", "Hire a single guard.", [] { spawn(1); })
-            .action("Recruit Aimed Ped", "Aim at any ped (not police), open the menu and press this (within 20 s): it joins you as a bodyguard.", [] {
-                if (int(g_guards.size()) + g_pending >= kMax) return util::notify("You already have %d bodyguards", kMax);
-                const Handle t = wd::recentAimedPed(20.0);
-                if (!ent::isPed(t) || pd::isPlayer(t)) return util::notify("Aim at a ped first, then press this");
-                if (isGuard(t)) return util::notify("That's already one of your bodyguards");
-                Guard g;
-                g.ped = t;
-                g.name = models::prettyName(peds::nameOf(ent::model(t)));
-                if (pd::side(t) == copSide() || pd::homeSide(t) == copSide())
-                    return util::notify("Police can't be bodyguards: the game turns them on you when you're wanted");
-                pd::clearTasks(t, false);
-                enlist(t, true);
-                g_guards.push_back(g);
-                // Someone you (or your guards) were fighting: the squad stops, it's one of you now.
-                g_foes.erase(std::remove_if(g_foes.begin(), g_foes.end(), [&](const Foe& f) { return f.ped == t; }), g_foes.end());
-                save();
-                util::notify("%s works for you now", g.name.c_str());
-            })
-            // ---- orders ----
-            .action("Attack Aimed Target", "Aim at a ped, open the menu and press this (within 20 s): every guard goes for it until it's dead.", [] {
-                const Handle t = wd::recentAimedPed(20.0);
-                if (!ent::isPed(t) || isGuard(t) || pd::isPlayer(t)) return util::notify("Aim at a ped first, then press this");
-                const double now = util::now();
-                markFoe(t, now, true);
-                int n = 0;
-                for (Guard& g : g_guards) if (g.deadAt == 0 && ent::exists(g.ped)) { fight(g, t, now, true); ++n; }
-                util::notify(n ? "Guards attacking" : "You have no bodyguards");
-            })
-            .action("Follow Me", "Call off every fight and fall in behind you. They still defend you if attacked again.", [] {
-                g_hold = false;
-                g_foes.clear();
-                for (Guard& g : g_guards) {
-                    if (g.deadAt != 0 || !ent::exists(g.ped)) continue;
-                    g.target = Handle{};
-                    g.followPace = 0;
-                    g.regrouping = false;
-                    pd::clearTasks(g.ped, false);
-                }
-                regroup();
-                ui::refresh();
-            })
-            .action("Hold Position", "They stay where they are and guard the spot until you say Follow Me.", [] {
-                g_hold = true;
-                for (Guard& g : g_guards) {
-                    if (g.deadAt != 0 || !ent::exists(g.ped)) continue;
-                    pd::leaveGroup(g.ped);
-                    g.followPace = 0;
-                    pd::standStill(g.ped);
-                }
-                ui::refresh();
-            }).exp()
-            .action("Bring Guards to Me", "Move every guard into formation around you.", [] {
-                const Handle me = wd::player();
-                int slot = 0;
-                for (Guard& g : g_guards) {
-                    if (g.deadAt != 0 || !ent::exists(g.ped)) continue;
-                    if (pd::vehicleUsing(g.ped).valid()) { ++slot; continue; }
-                    ent::teleport(g.ped, slotPos(me, slot++));
-                    ent::setHeading(g.ped, ent::heading(me));
-                }
-            })
-            .action("Dismiss All", "Send every bodyguard away (they're removed).", [] {
-                const size_t n = g_guards.size();
-                dismissAll();
-                util::notify(n ? "Bodyguards dismissed" : "You have no bodyguards");
-            })
-            // ---- behaviour ----
-            .toggle("Defend You", &g_defend, "The whole squad splits up and shoots anyone shooting you or a guard, from beside you. They don't run off.")
-            .toggle("Back Up Your Shots", &g_assist, "Whoever you shoot at joins that same fight.")
-            .toggle("Ride With You", &g_rideAlong, "Get in your vehicle's free seats, and out when you get out.")
-            .toggle("Keep Up", &g_keepUp, "A guard left behind after you teleport is put back beside you once the shooting stops.")
-            .info("Orders", "Hold Position or Follow Me.", [] { return i18n::tr(g_hold ? "Holding position" : "Following you"); });
+        m.section("Hire")
+        .list("Guard Type", &g_preset, presets, "Who you hire. Mixed outfits where the game has more than one. No police: in this game they turn on you when you're wanted.")
+        .list("Weapons", &g_weapon, weaponsL, "The game's weapon loadout each new guard carries.")
+        .list("Toughness", &g_health, health, "Health of every guard, applied to the ones you have too.", [] { applyHealth(); })
+        .integer("Squad Size", &g_count, 1, kMax, 1, "%d", "How many Hire > Whole Squad hires.")
+        .acts("Hire", {
+            {"Whole Squad", "Hire the squad above. They spawn in formation around you, or in your vehicle's free seats.",
+             [] { spawn(g_count); }},
+            {"One Guard", "Hire a single guard.",
+             [] { spawn(1); }},
+            {"Aimed Ped", "Aim at any ped (not police), open the menu and press this (within 20 s): it joins you as a bodyguard.",
+             [] {
+                 if (int(g_guards.size()) + g_pending >= kMax) return util::notify("You already have %d bodyguards", kMax);
+                 const Handle t = wd::recentAimedPed(20.0);
+                 if (!ent::isPed(t) || pd::isPlayer(t)) return util::notify("Aim at a ped first, then press this");
+                 if (isGuard(t)) return util::notify("That's already one of your bodyguards");
+                 Guard g;
+                 g.ped = t;
+                 g.name = models::prettyName(peds::nameOf(ent::model(t)));
+                 if (pd::side(t) == copSide() || pd::homeSide(t) == copSide())
+                     return util::notify("Police can't be bodyguards: the game turns them on you when you're wanted");
+                 pd::clearTasks(t, false);
+                 enlist(t, true);
+                 g_guards.push_back(g);
+                 // Someone you (or your guards) were fighting: the squad stops, it's one of you now.
+                 g_foes.erase(std::remove_if(g_foes.begin(), g_foes.end(), [&](const Foe& f) { return f.ped == t; }), g_foes.end());
+                 save();
+                 util::notify("%s works for you now", g.name.c_str());
+             }}},
+            "The whole squad, one guard, or the ped you aimed at.")
+        .section("Command")
+        .acts("Orders", {
+            {"Attack Aimed", "Aim at a ped, open the menu and press this (within 20 s): every guard goes for it until it's dead.",
+             [] {
+                 const Handle t = wd::recentAimedPed(20.0);
+                 if (!ent::isPed(t) || isGuard(t) || pd::isPlayer(t)) return util::notify("Aim at a ped first, then press this");
+                 const double now = util::now();
+                 markFoe(t, now, true);
+                 int n = 0;
+                 for (Guard& g : g_guards) if (g.deadAt == 0 && ent::exists(g.ped)) { fight(g, t, now, true); ++n; }
+                 util::notify(n ? "Guards attacking" : "You have no bodyguards");
+             }},
+            {"Follow Me", "Call off every fight and fall in behind you. They still defend you if attacked again.",
+             [] {
+                 g_hold = false;
+                 g_foes.clear();
+                 for (Guard& g : g_guards) {
+                     if (g.deadAt != 0 || !ent::exists(g.ped)) continue;
+                     g.target = Handle{};
+                     g.followPace = 0;
+                     g.regrouping = false;
+                     pd::clearTasks(g.ped, false);
+                 }
+                 regroup();
+                 ui::refresh();
+             }},
+            {"Hold Position", "They stay where they are and guard the spot until you say Follow Me.",
+             [] {
+                 g_hold = true;
+                 for (Guard& g : g_guards) {
+                     if (g.deadAt != 0 || !ent::exists(g.ped)) continue;
+                     pd::leaveGroup(g.ped);
+                     g.followPace = 0;
+                     pd::standStill(g.ped);
+                 }
+                 ui::refresh();
+             }, true},
+            {"Bring to Me", "Move every guard into formation around you.",
+             [] {
+                 const Handle me = wd::player();
+                 int slot = 0;
+                 for (Guard& g : g_guards) {
+                     if (g.deadAt != 0 || !ent::exists(g.ped)) continue;
+                     if (pd::vehicleUsing(g.ped).valid()) { ++slot; continue; }
+                     ent::teleport(g.ped, slotPos(me, slot++));
+                     ent::setHeading(g.ped, ent::heading(me));
+                 }
+             }},
+            {"Dismiss All", "Send every bodyguard away (they're removed).",
+             [] {
+                 const size_t n = g_guards.size();
+                 dismissAll();
+                 util::notify(n ? "Bodyguards dismissed" : "You have no bodyguards");
+             }}},
+            "Attack, follow, hold, come here, or leave.")
+        .multi("Behaviour", {
+            {"Defend You", &g_defend, "The whole squad splits up and shoots anyone shooting you or a guard, from beside you. They don't run off."},
+            {"Back Up Your Shots", &g_assist, "Whoever you shoot at joins that same fight."},
+            {"Ride With You", &g_rideAlong, "Get in your vehicle's free seats, and out when you get out."},
+            {"Keep Up", &g_keepUp, "A guard left behind after you teleport is put back beside you once the shooting stops."}},
+            "What they do on their own.")
+        .section("Squad")
+        .info("Now", "How many you have, and whether they hold or follow.",
+              [] { return util::fmt("%d / %d   ", alive(), kMax) + i18n::tr(g_hold ? "Holding position" : "Following you"); });
         int n = 0;
         for (const Guard& g : g_guards) {
             if (!ent::exists(g.ped)) continue;

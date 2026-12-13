@@ -513,10 +513,12 @@ void buildLoadoutMenus() {
         validate();
         classify();
         loadSaved();
+        m.section("You Carry");
         for (int k : {kLong, kHand, kMelee, kThrow}) {
             m.info(kKindName[k], util::fmt("What you carry: %d place%s on your body.", kKindCap[k], kKindCap[k] == 1 ? "" : "s"),
                    [k] { return carriedNames(k); });
         }
+        m.section("Make Your Own");
         m.link("Build a Loadout", g_builderMenu,
                "Pick each place yourself: 2 long guns, 2 handguns, a melee weapon and a throwable. Starts from what you carry.",
                [] { setSlots(current(game::me(), "").weapons); });
@@ -530,12 +532,14 @@ void buildLoadoutMenus() {
                 ui::refresh();
             });
         });
+        m.section("Presets");
         for (size_t i = 0; i < std::size(kPresets); ++i) {
             const Loadout lo = preset(i);
             m.action(lo.name, "Equip: " + describe(lo.weapons) + " Replaces what you carry of those kinds; nothing is dropped.",
                      [i] { apply(preset(i), false); })
                 .val([] { return std::string("Preset"); });
         }
+        if (!g_saved.empty()) m.section("Your Loadouts");
         for (size_t i = 0; i < g_saved.size(); ++i) {
             const int idx = int(i);
             m.link(g_saved[i].name, g_savedMenu, describe(g_saved[i].weapons), [idx] { g_savedSel = idx; })
@@ -545,12 +549,14 @@ void buildLoadoutMenus() {
 
     ui::get(g_builderMenu).rebuild = [](ui::Menu& m) {
         buildChoices();
+        m.section("Weapons");
         for (int s = 0; s < 6; ++s) {
             std::vector<std::string> opts{"Keep"};
             for (uint32_t h : g_choices[kSlotKind[s]]) opts.push_back(nameOf(h));
             m.list(kSlotName[s], &g_slot[s], opts,
                    "Keep leaves whatever you carry there. Weapons are sorted into places the way the game carries them.");
         }
+        m.section("Loadout");
         m.action("Equip This Loadout", "Puts these weapons on your body with full ammo. What they replace is removed, not dropped.",
                  [] { apply(builderLoadout(), true); });
         m.action("Save As Loadout...", "Keep these choices as a loadout of your own.", [] {
@@ -734,25 +740,30 @@ int buildMenu() {
     buildLoadoutMenus();
     int giveM = ui::create("Give Weapons", "give_weapons");
     g_catMenu = ui::create("Category", "weapon_category");
-    int ammo = ui::create("Ammo", "ammo");
-    int gun = ui::create("Bullets & Gun Modes", "gun_modes");
 
+    ui::get(id).tabList = {g_loadoutsMenu, giveM};  // Q / E: Weapons | Loadouts | Give Weapons
     ui::get(id)
-        .link("Loadouts", g_loadoutsMenu,
-              "What you carry: 2 long guns, 2 handguns, a melee weapon and a throwable. Presets, your own loadouts, and a builder. "
-              "Swaps without dropping anything.")
-        .link("Give Weapons", giveM, "Every weapon in the game by category, with its real name.")
-        .link("Ammo", ammo, "Refill, infinite ammo, no reload.")
-        .link("Bullets & Gun Modes", gun, "Explosive and incendiary rounds, teleport / delete / force guns, one-hit kills.")
-        .action("Drop Current Weapon", "Drops the weapon in your hands.", [] {
-            WEAPON::MAKE_PED_DROP_WEAPON(game::me(), TRUE, 0, FALSE, FALSE);
+        .section("Ammo")
+        .toggle("Infinite Ammo", &g_infAmmo, "Keeps the weapon in your hands full.")
+        .toggle("No Reload", &g_noReload, "Bottomless magazine.", [] {
+            if (!g_noReload) WEAPON::SET_PED_INFINITE_AMMO_CLIP(game::me(), FALSE);
         })
-        .info("Current Weapon", "What you're holding.", [] {
-            uint32_t w = currentWeapon(game::me());
-            validate();
-            const Weapon* k = find(w);
-            return k ? k->name : (w == kUnarmed ? std::string("Unarmed") : util::fmt("0x%08X", w));
-        });
+        .acts("Quick Actions", {
+            {"Refill All Ammo", "Max ammo for every weapon.",
+             [] { validate(); refillAll(); util::notify("Ammo refilled"); }},
+            {"Remove All Ammo", "Empties every weapon.",
+             [] { WEAPON::_REMOVE_ALL_PED_AMMO(game::me()); }},
+            {"Drop Weapon", "Drops the weapon in your hands.",
+             [] {
+                 WEAPON::MAKE_PED_DROP_WEAPON(game::me(), TRUE, 0, FALSE, FALSE);
+             }}},
+            "Refill or empty every weapon, or drop the one you're holding.")
+        .section("Bullets")
+        .toggle("One-Hit Kills", &g_oneHit, "Any ped you shoot dies at once.")
+        .list("Impact Effect", &g_impact, kImpactNames, "What happens where your shots land.")
+        .integer("Explosion Type", &g_explosionType, 0, 80, 1, "%d", "The game's explosion type for Explosive rounds.")
+        .real("Explosion Size", &g_explosionSize, 0.1f, 10.f, 0.1f, "%.1fx", "Explosion scale.")
+        .toggle("Explosion Sound", &g_explosionSound, "Audible explosions.");
 
     ui::get(giveM).rebuild = [](ui::Menu& m) {
         validate();
@@ -784,20 +795,6 @@ int buildMenu() {
         }
     };
 
-    ui::get(ammo)
-        .action("Refill All Ammo", "Max ammo for every weapon.", [] { validate(); refillAll(); util::notify("Ammo refilled"); })
-        .toggle("Infinite Ammo", &g_infAmmo, "Keeps the weapon in your hands full.")
-        .toggle("No Reload", &g_noReload, "Bottomless magazine.", [] {
-            if (!g_noReload) WEAPON::SET_PED_INFINITE_AMMO_CLIP(game::me(), FALSE);
-        })
-        .action("Remove All Ammo", "Empties every weapon.", [] { WEAPON::_REMOVE_ALL_PED_AMMO(game::me()); });
-
-    ui::get(gun)
-        .list("Impact Effect", &g_impact, kImpactNames, "What happens where your shots land.")
-        .integer("Explosion Type", &g_explosionType, 0, 80, 1, "%d", "The game's explosion type for Explosive rounds.")
-        .real("Explosion Size", &g_explosionSize, 0.1f, 10.f, 0.1f, "%.1fx", "Explosion scale.")
-        .toggle("Explosion Sound", &g_explosionSound, "Audible explosions.")
-        .toggle("One-Hit Kills", &g_oneHit, "Any ped you shoot dies at once.");
     return id;
 }
 
