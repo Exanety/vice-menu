@@ -3,6 +3,12 @@
 // Write commands to mods\Kerosene\lab.run (one per line); they run in order on the worker fiber each time
 // the file changes. Results go to ViceHook.log, prefixed "lab:". Nothing here runs unless that file exists.
 //
+// Developer builds only (0.12.0): `build.bat lab` (or build_lab.cmd) defines KEROSENE_LAB and builds it in; a plain
+// build.bat and release.bat leave it out. A plugin that takes commands from a file, captures the screen (GetDC,
+// StretchBlt, PrintWindow) and presses keys (SendInput) is what antivirus engines flag as remote-control malware, and
+// every player's game checked for lab.run every 3 s. release.bat refuses a Kerosene.asi that still imports SendInput,
+// PrintWindow or StretchBlt. Without KEROSENE_LAB, lab::tick only says once that a lab.run it finds is ignored.
+//
 //   shot NAME            save the game window as Kerosene\lab\NAME.bmp (960 px wide)
 //   key VK MS            hold a key (hex or decimal virtual-key code) for MS milliseconds
 //   wait MS              wait
@@ -25,6 +31,7 @@
 //   switch A:B [b3 b4 b5]  the change-player-ped native on an entity reference (or $ped)
 //   wallet [bank|stash] [add|set N]   log the story wallet (item 7C407083) as the inventory natives and the game's cash getter report it
 //                        (the Player > Cash row); with add / set, change it through wallet.cpp first and log it again
+//   wallet bank pay N | wallet bank topup N   BuckMe paid in through the game's own transaction (0.12.0, #53), as Add / Set BuckMe
 //   (The memory-scan commands walletfind/walletfind2/walletset/walletset2 and statscan froze or crashed the game and are
 //   gone; their code is kept in research\cash\lab_memscan_archive.cpp.txt.)
 //   money [N]            cash research: log GET_PED_MONEY for you and your base ped; with N, SET_PED_MONEY then read back
@@ -33,7 +40,9 @@
 //   wfit HASH MODE       give a weapon with an explicit landing mode: 0 keep (no swap), 1 swap (the game's pickup way, drops
 //                        the replaced one), 2 store, 3 swap removing the replaced one (what the menu uses)
 //   loadout              log every weapon on your body with its loadout kind and the game's carry class
-//   mped [strip]         the ped you control: its MetaPed component categories by name (metaped.cpp); strip does what
+//   mped [strip|items|raw|keys]  the ped you control: its MetaPed component categories by name (metaped.cpp); items: each piece
+//                        with its item, definition and the key read from its record; raw (0.12.1): the entry, record and definition
+//                        bytes of every piece; keys (0.12.1): the key the game builds for each piece next to the record's; strip does what
 //                        Wardrobe > Take Off Everything does and logs what came off, what came back and the body layers
 //   looks [$ped]         Character Looks (looks.cpp): how many looks your model (or $ped's) has, and each look's id
 //   wearlook N [$ped]    look N of your model (or $ped's) on you (or $ped) through looks::wear, then the look read back
@@ -66,8 +75,20 @@
 //   bg trace [on|off]        log each guard's fight every 2 s (bg fight: our target, the game's target, firing, in that fight)
 #include "kerosene.h"
 
-#ifndef _WIN32
-namespace lab { void tick(double) {} }  // the simulator has no window, input or files to watch
+#if !defined(_WIN32) || !defined(KEROSENE_LAB)
+// Release builds, plain build.bat builds and the simulator: no lab. One look for a lab.run left from a developer build,
+// on the first tick only, so whoever wrote it knows why nothing runs (the simulator has no files to look at).
+namespace lab {
+void tick(double) {
+#ifdef _WIN32
+    static bool looked = false;
+    if (looked) return;
+    looked = true;
+    if (util::fileExists(util::dataDir() + L"lab.run"))
+        util::log("lab: the command file is ignored: this build has no lab (build it with build.bat lab)");
+#endif
+}
+}  // namespace lab
 #else
 namespace lab {
 namespace {
@@ -579,6 +600,40 @@ void run(const std::vector<std::string>& lines) {
                 }
                 util::log("lab: mped items: %zu pieces, %d with a key from the game's record", w.size(), keyed);
             }
+            if (arg(1) == "raw" || arg(1) == "keys") {
+                // mped raw: the bytes behind every piece (0.12.1): its entry (0x28), the record it points to (0x60) and the definition
+                // (0x60), in memory order, for pieces whose record holds no key that `mped items` can read.
+                // mped keys: for every piece, the key the game's own builder makes for this body from the item (default pack 0 and
+                // the pack-less form), next to the key `mped items` reads from the record; bytes in memory order, as the game stores them.
+                auto hex = [](const uint8_t* b, size_t n) { std::string o; for (size_t i = 0; i < n; ++i) o += util::fmt("%02X%s", b[i], i + 1 < n ? " " : ""); return o; };
+                if (arg(1) == "raw") {
+                    std::vector<metaped::RawPiece> raw;
+                    if (!metaped::rawPieces(game::me(), &raw, &why)) { util::log("lab: mped raw: %s", why.c_str()); continue; }
+                    util::log("lab: mped raw: %zu pieces, body gender %d", raw.size(), metaped::bodyGender(game::me()));
+                    for (size_t i = 0; i < raw.size(); ++i) {
+                        const metaped::RawPiece& r = raw[i];
+                        util::log("lab: mped raw %zu item %08X %s def %llX record %llX", i, r.item, metaped::name(r.cat).c_str(), (unsigned long long)r.def, (unsigned long long)r.rec);
+                        util::log("lab: mped raw %zu entry  %s", i, hex(r.entry, sizeof r.entry).c_str());
+                        util::log("lab: mped raw %zu record %s", i, r.haveRecord ? hex(r.record, sizeof r.record).c_str() : "unreadable");
+                        util::log("lab: mped raw %zu def    %s", i, r.haveDef ? hex(r.definition, sizeof r.definition).c_str() : "unreadable");
+                    }
+                } else {
+                    std::vector<metaped::Worn> w;
+                    if (!metaped::worn(game::me(), &w, &why)) { util::log("lab: mped keys: %s", why.c_str()); continue; }
+                    util::log("lab: mped keys: %zu pieces, body gender %d", w.size(), metaped::bodyGender(game::me()));
+                    for (const metaped::Worn& x : w) {
+                        uint8_t rec[12] = {}, bld[12] = {};
+                        memcpy(rec, &x.key.lo, 8); memcpy(rec + 8, &x.key.hi, 4);
+                        metaped::PieceKey k;
+                        std::string kwhy;
+                        const bool built = x.item && metaped::pieceKey(game::me(), x.item, &k, &kwhy, 0);
+                        if (built) { memcpy(bld, &k.lo, 8); memcpy(bld + 8, &k.hi, 4); }
+                        util::log("lab: mped key item %08X %-18s record %s | built %s (fits male %d female %d)", x.item, metaped::name(x.cat).c_str(),
+                                  x.keyAt >= 0 ? hex(rec, 12).c_str() : "NONE", built ? hex(bld, 12).c_str() : (x.item ? kwhy.c_str() : "no item (body part)"),
+                                  x.item ? metaped::itemFits(x.item, 0) : -1, x.item ? metaped::itemFits(x.item, 1) : -1);
+                    }
+                }
+            }
             if (arg(1) == "strip") {
                 const metaped::StripResult r = metaped::strip(game::me(), arg(2) == "body");  // mped strip body: as for a story character
                 util::log("lab: mped strip: %s, body %d kept %d, asked [%s], off [%s], back [%s], left on [%s] %s", r.ok ? "ran" : "failed",
@@ -928,6 +983,13 @@ void run(const std::vector<std::string>& lines) {
                 util::log("lab: wallet %s %s %lld: %s, %lld -> %lld", ai == 2 ? arg(1).c_str() : "wallet", arg(ai).c_str(), (long long)n, wallet::text(r), (long long)b, (long long)a);
                 if (player::walletRecord(g, &q)) util::log("lab: wallet after, as the inventory natives report it: %u", q);
             }
+            // wallet bank pay N / wallet bank topup N (0.12.0, #53): BuckMe through the game's own transaction, as Add / Set BuckMe
+            if (arg(1) == "bank" && (arg(2) == "pay" || arg(2) == "topup")) {
+                int64_t b = 0, a = 0;
+                const int64_t n = int64_t(parseU64(arg(3)));
+                const wallet::Result r = arg(2) == "pay" ? wallet::creditBank(n, &b, &a) : wallet::topUpBank(n, &b, &a);
+                util::log("lab: wallet bank %s %lld: %s, bank %lld -> %lld", arg(2).c_str(), (long long)n, wallet::text(r), (long long)b, (long long)a);
+            }
         } else if (cmd == "bset") {
             // bset N clear | bset N OFF VAL...: write 32-bit values into scratch buffer N from byte offset OFF
             int n = int(parseU64(arg(1))) & 3;
@@ -1238,7 +1300,7 @@ void run(const std::vector<std::string>& lines) {
 
 void tick(double now) {
     if (now < g_nextCheck) return;
-    g_nextCheck = now + 0.5;
+    g_nextCheck = now + 3.0;  // 0.11.1: a file look every 3 s, not twice a second (a disk call on the game's frame, for everyone)
     static bool init = false;
     WIN32_FILE_ATTRIBUTE_DATA fa;
     std::wstring path = util::dataDir() + L"lab.run";
@@ -1256,4 +1318,4 @@ void tick(double now) {
     jobs::post("Lab", [lines] { run(lines); });
 }
 }  // namespace lab
-#endif  // _WIN32
+#endif  // _WIN32 && KEROSENE_LAB

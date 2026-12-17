@@ -10,12 +10,11 @@ namespace extras {
 namespace {
 struct State {
     bool bulletProof = false, fireProof = false, explosionProof = false, meleeProof = false, collisionProof = false;
-    bool neverDrown = false, superJump = false, fullVitals = false, seatbelt = false, noGravity = false;
-    bool leftInd = false, rightInd = false, highBeams = false, mutedSiren = false, superBrake = false, carNoGravity = false,
+    bool neverDrown = false, fullVitals = false, seatbelt = false, noGravity = false;
+    bool leftInd = false, rightInd = false, highBeams = false, mutedSiren = false, carNoGravity = false,
          burnout = false;
     bool autoWaypoint = false;
     int lights = 0;  // 0 game decides, 1 off, 2 on
-    float jumpHeight = 10.f;  // Super Jump, metres
 } S;
 
 // SET_ENTITY_PROOFS takes one bit set. The bits follow the RAGE order (bullet, fire, explosion, collision, melee);
@@ -66,11 +65,6 @@ void proofsRow(ui::Menu& m) {
                               {"Crashes & Falls", &S.collisionProof, "Crashes and falls don't hurt you."}},
             "What can't hurt you: bullets, fire, explosions, melee, crashes and falls. God Mode covers them all.").exp();
 }
-void jumpRow(ui::Menu& m) {
-    m.toggle("Super Jump", &S.superJump, "Your jumps go this high and you land without getting hurt. Left / Right set about how "
-             "high, in metres.")
-        .with(&S.jumpHeight, 2.f, 50.f, 1.f, "%.0f m").exp();
-}
 ui::Menu::Opt vitalsOpt() {
     return {"Vitals", &S.fullVitals, "Hunger, tiredness and the other vitals stay full (topped up twice a second)."};
 }
@@ -99,10 +93,6 @@ std::vector<ui::Menu::Act> playerActs() {
 }
 
 // ---- Vehicle > Options ----
-void carHop() {
-    Vehicle v = myVehicleOrSay();
-    if (game::exists(v)) launch(v, 7.f);
-}
 void wash() {
     Vehicle v = myVehicleOrSay();
     if (!game::exists(v)) return;
@@ -182,7 +172,6 @@ void controlRows(ui::Menu& m) {
                 }, true}},
             "High beams, indicators, and emergency lights without the noise.")
         .multi("Tricks", {
-                {"Super Brake", &S.superBrake, "Holding S stops you in a car length."},
                 {"Burnout", &S.burnout, "The rear wheels spin on the spot.", [] {
                     Vehicle v = myVehicleOrSay();
                     if (game::exists(v)) VEHICLE::SET_VEHICLE_BURNOUT(v, S.burnout);
@@ -191,27 +180,7 @@ void controlRows(ui::Menu& m) {
                     Vehicle v = myVehicleOrSay();
                     if (game::exists(v)) VEHICLE::SET_VEHICLE_GRAVITY(v, !S.carNoGravity);
                 }}},
-            "Brakes that stop you in a car length, burnouts on the spot, and a car that floats.").exp()
-        .acts("Auto-Drive", {
-                {"To Waypoint", "You sit back; your character drives to the waypoint and obeys traffic.", [] {
-                    Vehicle v = myVehicleOrSay();
-                    if (!game::exists(v)) return;
-                    if (!HUD::IS_WAYPOINT_ACTIVE()) return util::notify("No waypoint set");
-                    const Vector3 to = MAP::_GET_WAYPOINT_COORDS();
-                    TASK::TASK_VEHICLE_DRIVE_TO_COORD(game::me(), v, to, 25.f, 0, 0, 786603, 6.f, 0.f);
-                    util::notify("Driving to the waypoint");
-                }, true},
-                {"Cruise Around", "Your character drives around the map on their own.", [] {
-                    Vehicle v = myVehicleOrSay();
-                    if (!game::exists(v)) return;
-                    TASK::TASK_VEHICLE_DRIVE_WANDER(game::me(), v, 20.f, 786603, false);
-                    util::notify("Cruising");
-                }, true},
-                {"Stop", "You take the wheel again.", [] {
-                    TASK::CLEAR_PED_TASKS(game::me(), true, true);
-                    util::notify("You're driving");
-                }}},
-            "Your character drives: to the waypoint, or around the map.");
+            "Burnouts on the spot, and a car that floats.").exp();
 }
 
 // ---- World > Bookmarks ----
@@ -342,10 +311,6 @@ void nearbyRows(ui::Menu& m) {
 }
 
 // Turn Everything Off / Unload: the options that keep acting on you.
-void reset() {
-    player::superJumpTick(game::me(), false, 2.f, 0.f);
-    S.superJump = false;
-}
 
 void tick(double now) {
     static double next = 0;
@@ -380,21 +345,6 @@ void tick(double now) {
             g_lastWaypoint = w;
         }
         g_hadWaypoint = has;
-    }
-    static double lastJump = 0;
-    player::superJumpTick(me, S.superJump, S.jumpHeight, lastJump > 0 ? float(now - lastJump) : 0.f);
-    lastJump = now;
-    // Super Brake: only while rolling forwards (the move since last frame points the way the car faces), so S still reverses
-    static Vector3 prev{};
-    if (game::exists(car)) {
-        const Vector3 pos = game::coords(car);
-        if (S.superBrake && game::driverSeat() && ui::keyDown('S') && !ui::isOpen()) {
-            const Vector3 f = ENTITY::GET_ENTITY_FORWARD_VECTOR(car);
-            const float along = (pos.x - prev.x) * f.x + (pos.y - prev.y) * f.y;
-            const float sp = ENTITY::GET_ENTITY_SPEED(car);
-            if (along > 0.f && sp > 1.f) VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, sp * 0.85f, false);
-        }
-        prev = pos;
     }
 }
 }  // namespace extras

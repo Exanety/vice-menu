@@ -1,0 +1,12333 @@
+{
+ "_doc": "Every <family>_<body>_<index>_..._full.#dr / .#dr name is one piece the game can draw: this lists them per family and\nbody with a readable name, the Wardrobe category and the Extra Pieces group (piece_names.py). It is the target list for\nthe pieces outside the catalog: a piece goes on a ped by its MetaPed key (item, pack), and item ids are opaque (not a\nhash of the drawable name; checked against every catalog and kit item with joaat / FNV over 1.4 million name forms), so\na drawable can only be listed in the Wardrobe once a game table gives its item id (kit_settings' item table, the story\noutfit sets, the ped kits in packs/base/data/character_kits_streamed.rpf, or metaped_models).",
+ "summary": {
+  "families": 813,
+  "pieces": {
+   "mr1": 1504,
+   "fr1": 1547
+  },
+  "by_group": {
+   "Novelty Masks": {
+    "mr1": 32,
+    "fr1": 14
+   },
+   "Tactical & Military Gear": {
+    "mr1": 39,
+    "fr1": 33
+   },
+   "Police & Security Gear": {
+    "mr1": 27,
+    "fr1": 18
+   },
+   "Costumes": {
+    "mr1": 18,
+    "fr1": 5
+   },
+   "Uniforms & Workwear": {
+    "mr1": 30,
+    "fr1": 23
+   }
+  }
+ },
+ "families": [
+  {
+   "family": "a_head_base",
+   "name": "A_head_base",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fo1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "ankletschain",
+   "name": "Ankletschain",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "ankletscuff",
+   "name": "Ankletscuff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "ankletsdiamond",
+   "name": "Ankletsdiamond",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "ankletsprison",
+   "name": "Ankletsprison",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "ankletsweights",
+   "name": "Ankletsweights",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "apronbib",
+   "name": "Apronbib",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "apronwaist",
+   "name": "Apronwaist",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armorarmmotorcross",
+   "name": "Motocross Arm Armor",
+   "category": "Body Armor",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armorarmswat",
+   "name": "SWAT Arm Armor",
+   "category": "Body Armor",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armorlegfootball",
+   "name": "Football Leg Armor",
+   "category": "Body Armor",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armorlegmotorcross",
+   "name": "Motocross Leg Armor",
+   "category": "Body Armor",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armorlegswat",
+   "name": "SWAT Leg Armor",
+   "category": "Body Armor",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armorloadoutswat",
+   "name": "SWAT Armor Loadout",
+   "category": "Body Armor",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "armortorsobase",
+   "name": "Base Torso Armor",
+   "category": "Body Armor",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armortorsolaw",
+   "name": "Police Torso Armor",
+   "category": "Body Armor",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fb1": [
+     "000"
+    ],
+    "fr1": [
+     "000"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armortorsomilitary",
+   "name": "Military Torso Armor",
+   "category": "Body Armor",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armortorsomotorcross",
+   "name": "Motocross Torso Armor",
+   "category": "Body Armor",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "armortorsoswat",
+   "name": "SWAT Torso Armor",
+   "category": "Body Armor",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "armpithairfull",
+   "name": "Armpithairfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "backpackcasual",
+   "name": "Casual Backpack",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "backpackdrawstring",
+   "name": "Drawstring Backpack",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "backpackhiking",
+   "name": "Hiking Backpack",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "backpacksling",
+   "name": "Sling Backpack",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "backpacksports",
+   "name": "Sports Backpack",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "backpacktank",
+   "name": "Tank Backpack",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "badgehighwaypatrolsheriff",
+   "name": "Highway Patrol Sheriff Badge",
+   "category": "Other",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "badgepolicegeneric",
+   "name": "Police Generic Badge",
+   "category": "Other",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "badgepoliceofficer",
+   "name": "Police Officer Badge",
+   "category": "Other",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fr1": [
+     "001",
+     "003"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "bagclipmilitary",
+   "name": "Military Bag Clip",
+   "category": "Bags",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bagduffle",
+   "name": "Duffle Bag",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bagstrapbackpack",
+   "name": "Backpack Bag Strap",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bagstrapcanvas",
+   "name": "Canvas Bag Strap",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mb1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bagstrapduffel",
+   "name": "Duffel Bag Strap",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bagstraptote",
+   "name": "Tote Bag Strap",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bandanaheadband",
+   "name": "Bandanaheadband",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "005",
+     "006",
+     "007",
+     "008",
+     "010"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "bandanapirate",
+   "name": "Bandanapirate",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "006"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "basebottomssports",
+   "name": "Base Bottomssports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "008"
+    ],
+    "fr1": [
+     "001",
+     "002",
+     "005",
+     "009"
+    ]
+   }
+  },
+  {
+   "family": "basebottomstights",
+   "name": "Base Bottomstights",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "006"
+    ],
+    "mr1": [
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "basetopscrew",
+   "name": "Base Topscrew",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "basetopssports",
+   "name": "Base Topssports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "008",
+     "009"
+    ],
+    "mr1": [
+     "001",
+     "006",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "basetopstights",
+   "name": "Base Topstights",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "beardbandholz",
+   "name": "Beardbandholz",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "beardbox",
+   "name": "Beardbox",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "beardbraided",
+   "name": "Beardbraided",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "beardchops",
+   "name": "Beardchops",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "beardducktail",
+   "name": "Beardducktail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bearddutch",
+   "name": "Bearddutch",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "beardfull",
+   "name": "Beardfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "021"
+    ]
+   }
+  },
+  {
+   "family": "beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "014",
+     "015",
+     "018",
+     "019",
+     "020",
+     "021"
+    ]
+   }
+  },
+  {
+   "family": "beardimperial",
+   "name": "Beardimperial",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "beardpencil",
+   "name": "Beardpencil",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "beardsoulpatch",
+   "name": "Beardsoulpatch",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "beardstache",
+   "name": "Beardstache",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "008",
+     "009",
+     "010",
+     "011"
+    ]
+   }
+  },
+  {
+   "family": "beardstrip",
+   "name": "Beardstrip",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "beardstubble",
+   "name": "Beardstubble",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "beardvandyke",
+   "name": "Beardvandyke",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "beltattachmentconstruction",
+   "name": "Construction Belt Gear",
+   "category": "Other",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "003"
+    ],
+    "mb1": [
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "beltattachmentfannypack",
+   "name": "Fanny Pack Belt Gear",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "beltattachmentharness",
+   "name": "Harness Belt Gear",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "beltattachmentmilitary",
+   "name": "Military Belt Gear",
+   "category": "Other",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fb1": [
+     "001"
+    ],
+    "fr1": [
+     "000"
+    ],
+    "mb1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "003",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "beltattachmentnovelty",
+   "name": "Novelty Belt Gear",
+   "category": "Other",
+   "group": "Costumes",
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "beltattachmentoutdoors",
+   "name": "Outdoors Belt Gear",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "beltattachmentpolice",
+   "name": "Police Duty Belt",
+   "category": "Other",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mb1": [
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "beltbucklesplate",
+   "name": "Plate Belt Buckle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "bodicebustier",
+   "name": "Bodicebustier",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "bodicecorset",
+   "name": "Bodicecorset",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "002"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bodychainsjeweled",
+   "name": "Bodychainsjeweled",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bodygenitalsgen",
+   "name": "Bodygenitalsgen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "008"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bodyhairarmpits",
+   "name": "Bodyhairarmpits",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bodyhairfull",
+   "name": "Bodyhairfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "002"
+    ],
+    "mo1": [
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003",
+     "004",
+     "006",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "bodyhairgenitals",
+   "name": "Bodyhairgenitals",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bodynipplesgen",
+   "name": "Bodynipplesgen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bodypiercingsmulti",
+   "name": "Bodypiercingsmulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bodysuitbaby",
+   "name": "Bodysuitbaby",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mi1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bodysuitsport",
+   "name": "Bodysuitsport",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bootsankle",
+   "name": "Ankle Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "003"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bootsbiker",
+   "name": "Biker Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002"
+    ],
+    "mr1": [
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "bootscasual",
+   "name": "Casual Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bootscombat",
+   "name": "Combat Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bootscowboy",
+   "name": "Cowboy Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bootshiking",
+   "name": "Hiking Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bootskneehigh",
+   "name": "Knee-High Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "005"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bootslogger",
+   "name": "Logger Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bootslong",
+   "name": "Long Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bootsmotorcross",
+   "name": "Motocross Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bootsnovelty",
+   "name": "Novelty Boots",
+   "category": "Shoes",
+   "group": "Costumes",
+   "bodies": {
+    "fb1": [
+     "002"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bootsriding",
+   "name": "Riding Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bootstactical",
+   "name": "Tactical Boots",
+   "category": "Shoes",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "bootswinter",
+   "name": "Winter Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mk1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "bootswork",
+   "name": "Work Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "005",
+     "006"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009"
+    ]
+   }
+  },
+  {
+   "family": "brabalcony",
+   "name": "Balcony Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "004"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "brabikini",
+   "name": "Bikini Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "007",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "015",
+     "016",
+     "017",
+     "018",
+     "019",
+     "022"
+    ]
+   }
+  },
+  {
+   "family": "brabondage",
+   "name": "Bondage Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "brabustier",
+   "name": "Bustier Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "braceletbangle",
+   "name": "Celetbangle Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "015",
+     "016",
+     "017"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "006",
+     "009",
+     "010",
+     "012"
+    ]
+   }
+  },
+  {
+   "family": "braceletbeaded",
+   "name": "Celetbeaded Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "005",
+     "016"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "braceletchain",
+   "name": "Celetchain Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "007",
+     "008",
+     "011"
+    ],
+    "mr1": [
+     "002",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "braceletcombo",
+   "name": "Celetcombo Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "braceletcuff",
+   "name": "Celetcuff Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "braceletdiamond",
+   "name": "Celetdiamond Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "braceletdisposable",
+   "name": "Celetdisposable Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "braceletmulti",
+   "name": "Celetmulti Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "braceletprison",
+   "name": "Celetprison Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "braceletwoven",
+   "name": "Celetwoven Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002",
+     "004",
+     "007"
+    ],
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "brafullcup",
+   "name": "Fullcup Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "brasports",
+   "name": "Sports Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "005",
+     "006",
+     "008",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "brastrapless",
+   "name": "Strapless Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "007"
+    ],
+    "fo1": [
+     "006"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "bratriangle",
+   "name": "Triangle Bra",
+   "category": "Bras & Bikini Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "browsangle",
+   "name": "Browsangle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "browsflat",
+   "name": "Browsflat",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003",
+     "004",
+     "005",
+     "007",
+     "008"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003",
+     "004",
+     "005",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "browsround",
+   "name": "Browsround",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "camerahelmet",
+   "name": "Camera Helmet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "canvas",
+   "name": "Canvas",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "capehero",
+   "name": "Capehero",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "chesthairfull",
+   "name": "Chesthairfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "chingoatee",
+   "name": "Chingoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "chopsmutton",
+   "name": "Chopsmutton",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "coatmedical",
+   "name": "Medical Coat",
+   "category": "Jackets & Coats",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "coatrain",
+   "name": "Rain Coat",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "coattrench",
+   "name": "Trench Coat",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "coatturnout",
+   "name": "Turnout Coat",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "costumeanimal",
+   "name": "Animal Costume",
+   "category": "Coveralls & Unitards",
+   "group": "Costumes",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "costumebondage",
+   "name": "Bondage Suit",
+   "category": "Coveralls & Unitards",
+   "group": "Costumes",
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "costumetail",
+   "name": "Costume Tail",
+   "category": "Coveralls & Unitards",
+   "group": "Costumes",
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ali_hairdreadlocks",
+   "name": "Hairdreadlocks",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ali_piercingshoop",
+   "name": "Piercingshoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "cs_andrea_hairlob",
+   "name": "Hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_andres_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_andres_haircaesar",
+   "name": "Haircaesar",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_annabelle_hairbob",
+   "name": "Hairbob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_asher_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_asher_hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_baelux_bootsnovelty",
+   "name": "Novelty Boots",
+   "category": "Shoes",
+   "group": "Costumes",
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_baelux_hairaccessoriescuff",
+   "name": "Hairaccessoriescuff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_baelux_hairafro",
+   "name": "Hairafro",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_baelux_hairponytail",
+   "name": "Hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_baelux_hoodiezip",
+   "name": "Hoodiezip",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_baelux_pantsjeans",
+   "name": "Jeans Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_baelux_sweatshirtcrewneck",
+   "name": "Sweatshirtcrewneck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_benedict_halifax_beardstache",
+   "name": "Halifax_beardstache",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "cs_benedict_halifax_haircombover",
+   "name": "Halifax_haircombover",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "cs_billy_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_billy_hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_boobie_ike_beardfull",
+   "name": "Ike_beardfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_boobie_ike_hairfingerwave",
+   "name": "Ike_hairfingerwave",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_brian_heder_beardgoatee",
+   "name": "Heder_beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_brian_heder_eyebrowsangle",
+   "name": "Heder_eyebrowsangle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_brian_heder_hairreceding",
+   "name": "Heder_hairreceding",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_bush_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_byron_dugal_hairmohawk",
+   "name": "Dugal_hairmohawk",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_cal_beardstubble",
+   "name": "Beardstubble",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_cal_hairmullet",
+   "name": "Hairmullet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_castro_hairspiky",
+   "name": "Hairspiky",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_cesar_navarro_beardstache",
+   "name": "Navarro_beardstache",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_cesar_navarro_hairreceding",
+   "name": "Navarro_hairreceding",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_cesar_navarro_jacketsuit",
+   "name": "Navarro_jacketsuit",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_cesar_navarro_ringssignet",
+   "name": "Navarro_ringssignet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_connie_bandanapirate",
+   "name": "Bandanapirate",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_connie_hairlob",
+   "name": "Hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_danny_beardstache",
+   "name": "Beardstache",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_danny_beltattachmentoutdoors",
+   "name": "Outdoors Belt Gear",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_danny_hairpompadour",
+   "name": "Hairpompadour",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_danny_pantsjeans",
+   "name": "Jeans Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_danny_shirtcasual",
+   "name": "Casual Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_darianna_hairafropuff",
+   "name": "Hairafropuff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dj_tipdollaz_bandanaheadband",
+   "name": "Tipdollaz_bandanaheadband",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dj_tipdollaz_beardbox",
+   "name": "Tipdollaz_beardbox",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dj_tipdollaz_hatcapcasual",
+   "name": "Tipdollaz_hatcapcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dj_tipdollaz_jacketdenim",
+   "name": "Tipdollaz_jacketdenim",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dj_tipdollaz_necklacependant",
+   "name": "Tipdollaz_necklacependant",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_donnie_beardstache",
+   "name": "Beardstache",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_donnie_hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_doug_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_doug_hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_drequan_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_drequan_haircornrows",
+   "name": "Haircornrows",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dwnply_hairdreadlocks",
+   "name": "Hairdreadlocks",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dylan_haircornrows",
+   "name": "Haircornrows",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dylan_mac_hairaccessories",
+   "name": "Mac_hairaccessories",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_dylan_mac_piercingsstud",
+   "name": "Mac_piercingsstud",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "cs_evelyn_hairbob",
+   "name": "Hairbob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_evelyn_necklaceriviere",
+   "name": "Necklaceriviere",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_evelyn_pantsdress",
+   "name": "Dress Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_evelyn_shirtcasual",
+   "name": "Casual Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_bodylowercau",
+   "name": "Bodylowercau",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_bodyuppercau",
+   "name": "Bodyuppercau",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_bootslogger",
+   "name": "Logger Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_gloveswrap",
+   "name": "Wrap Gloves",
+   "category": "Gloves",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_hairmullet",
+   "name": "Hairmullet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_pantsjeans",
+   "name": "Jeans Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_shirtcasual",
+   "name": "Casual Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_shortssports",
+   "name": "Sports Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_farmm_undiesboxers",
+   "name": "Undiesboxers",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ghost_hatflatcap",
+   "name": "Flatcap Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ghost_jacketsuit",
+   "name": "Suit Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ghost_pantschinos",
+   "name": "Chinos Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ghost_pantsdress",
+   "name": "Dress Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ghost_schelmetgeneric",
+   "name": "Generic Helmet",
+   "category": "Helmets",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_ghost_shoessneakers",
+   "name": "Sneakers Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ghost_tshirtpolo",
+   "name": "Polo T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_gustavo_beardstubble",
+   "name": "Beardstubble",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_gustavo_hairbuzzcut",
+   "name": "Hairbuzzcut",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_iris_fullbodyoveralls",
+   "name": "Over Alls Full Body Suit",
+   "category": "Coveralls & Unitards",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_iris_skirtboho",
+   "name": "Skirtboho",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_iris_specssquare",
+   "name": "Square Glasses",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_iris_tanktopcropped",
+   "name": "Tanktopcropped",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_iris_tshirtcrewneck",
+   "name": "Crewneck T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_isabella_hairheadbandbraid",
+   "name": "Hairheadbandbraid",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_isabella_hairlob",
+   "name": "Hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jada_watts_hairafro",
+   "name": "Watts_hairafro",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jason_beardstubble",
+   "name": "Beardstubble",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jason_haircaesar",
+   "name": "Haircaesar",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jason_hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_jason_hairfohawk",
+   "name": "Hairfohawk",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jason_jacketbomber",
+   "name": "Bomber Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jason_legacyheadcs",
+   "name": "Leg Acyheadcs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jason_legacypedcs",
+   "name": "Leg Acypedcs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jojo_hairbob",
+   "name": "Hairbob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_jojo_piercingshoop",
+   "name": "Piercingshoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "cs_kai_hatvisor",
+   "name": "Visor Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kai_piercingshoop",
+   "name": "Piercingshoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_karim_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_karim_hairmullet",
+   "name": "Hairmullet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kent_legacyhaircs",
+   "name": "Leg Acyhaircs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kent_legacyheadcs",
+   "name": "Leg Acyheadcs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "cs_kent_paul_legacypedcs",
+   "name": "Paul_legacypedcs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kenton_beardfull",
+   "name": "Beardfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kenton_hairdreadlocks",
+   "name": "Hairdreadlocks",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kenton_hatbeanie",
+   "name": "Beanie Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_kenton_piercingshoop",
+   "name": "Piercingshoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kiara_hairafro",
+   "name": "Hairafro",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kiara_piercingshoop",
+   "name": "Piercingshoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "cs_kordell_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_kordell_hairhightop",
+   "name": "Hairhightop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_levi_hairpixie",
+   "name": "Hairpixie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_lori_heder_hairlob",
+   "name": "Heder_hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_lori_heder_pantscropped",
+   "name": "Heder_pantscropped",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "cs_loz_billysgang_beardgoatee",
+   "name": "Billysgang_beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_loz_billysgang_hairafro",
+   "name": "Billysgang_hairafro",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_loz_billysgang_necklacependant",
+   "name": "Billysgang_necklacependant",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_lucia_jacketbiker",
+   "name": "Biker Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_lucia_legacyheadcs",
+   "name": "Leg Acyheadcs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_lucia_legacypedcs",
+   "name": "Leg Acypedcs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_lucia_tshirtcrop",
+   "name": "Crop T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mam_matthews_hairponytail",
+   "name": "Matthews_hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mattia_haircaesar",
+   "name": "Haircaesar",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mattia_hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mendez_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mendez_hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mia_hairlob",
+   "name": "Hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mischa_piercing",
+   "name": "Piercing",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_beardfull",
+   "name": "Mangrove_beardfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_bodyhairfull",
+   "name": "Mangrove_bodyhairfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_bodylowercau",
+   "name": "Mangrove_bodylowercau",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_bodyuppercau",
+   "name": "Mangrove_bodyuppercau",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_browsflat",
+   "name": "Mangrove_browsflat",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_fingernailsnatural",
+   "name": "Mangrove_fingernailsnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_hairlob",
+   "name": "Mangrove_hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_lashesnatural",
+   "name": "Mangrove_lashesnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_skirtcustom",
+   "name": "Mangrove_skirtcustom",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_mister_mangrove_toenailsnatural",
+   "name": "Mangrove_toenailsnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_monalisa_hairaccessoriescuff",
+   "name": "Hairaccessoriescuff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_monalisa_hairpixie",
+   "name": "Hairpixie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "cs_monalisa_hairponytail",
+   "name": "Hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_monalisa_necklacefestoon",
+   "name": "Necklacefestoon",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_monalisa_undiesgstring",
+   "name": "Undiesgstring",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_morris_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_morris_hairafro",
+   "name": "Hairafro",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_nastydimez_baelux_hairaccessoriescuff",
+   "name": "Baelux_hairaccessoriescuff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_nastydimez_baelux_hairponytail",
+   "name": "Baelux_hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_nastydimez_baelux_necklacependant",
+   "name": "Baelux_necklacependant",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_nastydimez_roxyrashad_hairfrenchbraid",
+   "name": "Roxyrashad_hairfrenchbraid",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_nate_beardfull",
+   "name": "Beardfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_nate_hairquiff",
+   "name": "Hairquiff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_nate_pantsjeans",
+   "name": "Jeans Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_pete_galecki_haircrew",
+   "name": "Galecki_haircrew",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_petra_navarro_hairlob",
+   "name": "Navarro_hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_petra_navarro_shirtblouse",
+   "name": "Navarro_shirtblouse",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_pooch_hairdreadlocks",
+   "name": "Hairdreadlocks",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_rafa_hairquiff",
+   "name": "Hairquiff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "cs_rafa_jacketbomber",
+   "name": "Bomber Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_rafa_shoessneakers",
+   "name": "Sneakers Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_rafa_shortschinos",
+   "name": "Chinos Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_rafa_tshirtcrewneck",
+   "name": "Crewneck T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "cs_raina_hairlob",
+   "name": "Hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_raina_hairponytail",
+   "name": "Hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_raina_hoodiepullover",
+   "name": "Hoodiepullover",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_raul_beardbox",
+   "name": "Beardbox",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_raul_hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_raul_hairspiky",
+   "name": "Hairspiky",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_raul_shirtcasual",
+   "name": "Casual Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_ricky_diaz_legacypedcs",
+   "name": "Diaz_legacypedcs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_roxy_bootsankle",
+   "name": "Ankle Boots",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_roxy_hairfrenchbraid",
+   "name": "Hairfrenchbraid",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_roxy_hoodiezip",
+   "name": "Hoodiezip",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_roxy_jacketfur",
+   "name": "Fur Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_roxy_necklacefestoon",
+   "name": "Necklacefestoon",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_roxy_necklacependant",
+   "name": "Necklacependant",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_roxy_pantsjeans",
+   "name": "Jeans Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_sam_beardgoatee",
+   "name": "Beardgoatee",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_sam_beltbucklesframe",
+   "name": "Frame Belt Buckle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_sam_hairponytail",
+   "name": "Hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_shanese_pantsleggings",
+   "name": "Leg Gings Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fo1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_shanese_tanktopcasual",
+   "name": "Tanktopcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fo1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_sparky_tshirtcrewneck",
+   "name": "Crewneck T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_stefanie_hairafro",
+   "name": "Hairafro",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_thomas_baby_hairflow",
+   "name": "Baby_hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_thomas_toddler_hairpixie",
+   "name": "Toddler_hairpixie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_tyrone_hairafro",
+   "name": "Hairafro",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_tyrone_russo_haircornrows",
+   "name": "Russo_haircornrows",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_valentina_hairlob",
+   "name": "Hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "cs_vicki_hairbun",
+   "name": "Hairbun",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_vicki_hairlob",
+   "name": "Hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_vypertec_beardstubble",
+   "name": "Beardstubble",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_vypertec_haircaesar",
+   "name": "Haircaesar",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_wyman_earrings",
+   "name": "Earrings",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "cs_wyman_hairmullet",
+   "name": "Hairmullet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "dirtycop_shirtcasual",
+   "name": "Dirtycop_shirtcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "dressball",
+   "name": "Ball Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "dressblouson",
+   "name": "Blouson Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "003",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "dresscocktail",
+   "name": "Cocktail Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "005",
+     "006",
+     "008"
+    ]
+   }
+  },
+  {
+   "family": "dresshospital",
+   "name": "Hospital Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "dressjumpsuit",
+   "name": "Jumpsuit Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "008"
+    ]
+   }
+  },
+  {
+   "family": "dressmini",
+   "name": "Mini Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "010",
+     "011",
+     "012",
+     "013",
+     "017",
+     "019",
+     "020",
+     "021",
+     "022"
+    ]
+   }
+  },
+  {
+   "family": "dressnightgown",
+   "name": "Nightgown Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "dressplaysuit",
+   "name": "Playsuit Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "dresssun",
+   "name": "Sun Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "dresstank",
+   "name": "Tank Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fo1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "dresstunic",
+   "name": "Tunic Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "dressuniform",
+   "name": "Uniform Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "dresswrap",
+   "name": "Wrap Dress",
+   "category": "Dresses & Jumpsuits",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "eyecapsgeneric",
+   "name": "Eyecapsgeneric",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "eyesgeneric",
+   "name": "Eyesgeneric",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "fingernailsbeauty",
+   "name": "Fingernailsbeauty",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "fingernailsnatural",
+   "name": "Fingernailsnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "fittedheadlamp",
+   "name": "Fittedheadlamp",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "fittedshowercap",
+   "name": "Fittedshowercap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "fullbodybodysuit",
+   "name": "Bodysuit Full Body Suit",
+   "category": "Coveralls & Unitards",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mk1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "fullbodyboilersuit",
+   "name": "Boilersuit Full Body Suit",
+   "category": "Coveralls & Unitards",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "fullbodyflightsuit",
+   "name": "Flightsuit Full Body Suit",
+   "category": "Coveralls & Unitards",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "fullbodyoveralls",
+   "name": "Over Alls Full Body Suit",
+   "category": "Coveralls & Unitards",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "004"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mo1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "fullbodyromper",
+   "name": "Romper Full Body Suit",
+   "category": "Coveralls & Unitards",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "fullbodyscuba",
+   "name": "Scuba Suit",
+   "category": "Coveralls & Unitards",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "fullbodysport",
+   "name": "Sport Full Body Suit",
+   "category": "Coveralls & Unitards",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "genitalhairfull",
+   "name": "Genitalhairfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003"
+    ],
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "giletbiker",
+   "name": "Biker Vest",
+   "category": "Vests & Gilets",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "giletcasual",
+   "name": "Casual Vest",
+   "category": "Vests & Gilets",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "004"
+    ],
+    "mr1": [
+     "001",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "gilethivis",
+   "name": "Hivis Vest",
+   "category": "Vests & Gilets",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mb1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "giletlifevest",
+   "name": "Life Vest",
+   "category": "Vests & Gilets",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "giletpadded",
+   "name": "Padded Vest",
+   "category": "Vests & Gilets",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gilettactical",
+   "name": "Tactical Vest",
+   "category": "Vests & Gilets",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "glovescasual",
+   "name": "Casual Gloves",
+   "category": "Gloves",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "gloveschemical",
+   "name": "Chemical Gloves",
+   "category": "Gloves",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "glovesdisposable",
+   "name": "Disposable Gloves",
+   "category": "Gloves",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "glovesheatresistant",
+   "name": "Heat-Resistant Gloves",
+   "category": "Gloves",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "glovesnovelty",
+   "name": "Novelty Gloves",
+   "category": "Gloves",
+   "group": "Costumes",
+   "bodies": {
+    "fb1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "glovessports",
+   "name": "Sports Gloves",
+   "category": "Gloves",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "005",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "glovestactical",
+   "name": "Tactical Gloves",
+   "category": "Gloves",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gloveswork",
+   "name": "Work Gloves",
+   "category": "Gloves",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gloveswrap",
+   "name": "Wrap Gloves",
+   "category": "Gloves",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gogglesbiker",
+   "name": "Biker Goggles",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gogglesnovelty",
+   "name": "Novelty Goggles",
+   "category": "Glasses",
+   "group": "Costumes",
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gogglessafety",
+   "name": "Safety Goggles",
+   "category": "Glasses",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gogglessports",
+   "name": "Sports Goggles",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gogglestactical",
+   "name": "Tactical Goggles",
+   "category": "Glasses",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gogglestech",
+   "name": "Tech Goggles",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_calf",
+   "name": "Gore_l_calf",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_calffracture",
+   "name": "Gore_l_calffracture",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_foot",
+   "name": "Gore_l_foot",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_forearm",
+   "name": "Gore_l_forearm",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_forearmfracture",
+   "name": "Gore_l_forearmfracture",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_shoulder",
+   "name": "Gore_l_shoulder",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_shoulderfracture",
+   "name": "Gore_l_shoulderfracture",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_thigh",
+   "name": "Gore_l_thigh",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_l_thighfracture",
+   "name": "Gore_l_thighfracture",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_calf",
+   "name": "Gore_r_calf",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_calffracture",
+   "name": "Gore_r_calffracture",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_foot",
+   "name": "Gore_r_foot",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_forearm",
+   "name": "Gore_r_forearm",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_forearmfracture",
+   "name": "Gore_r_forearmfracture",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_shoulder",
+   "name": "Gore_r_shoulder",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_shoulderfracture",
+   "name": "Gore_r_shoulderfracture",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_thigh",
+   "name": "Gore_r_thigh",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000",
+     "001"
+    ],
+    "fo1": [
+     "000",
+     "001"
+    ],
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mb1": [
+     "000",
+     "001"
+    ],
+    "mo1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "gore_r_thighfracture",
+   "name": "Gore_r_thighfracture",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "goregiblthigh",
+   "name": "Goregiblthigh",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "goregibrthigh",
+   "name": "Goregibrthigh",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "goreh",
+   "name": "Goreh",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "001",
+     "002",
+     "003"
+    ],
+    "fo1": [
+     "001",
+     "002",
+     "003"
+    ],
+    "fr1": [
+     "001",
+     "002",
+     "003"
+    ],
+    "mb1": [
+     "001",
+     "002",
+     "003"
+    ],
+    "mo1": [
+     "001",
+     "002",
+     "003"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "gorehead",
+   "name": "Gorehead",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "gorehinv",
+   "name": "Gorehinv",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorelcalf",
+   "name": "Gorelcalf",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorelfoot",
+   "name": "Gorelfoot",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorelforearm",
+   "name": "Gorelforearm",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorelhand",
+   "name": "Gorelhand",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "gorelshoulder",
+   "name": "Gorelshoulder",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorelthigh",
+   "name": "Gorelthigh",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorercalf",
+   "name": "Gorercalf",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorerfoot",
+   "name": "Gorerfoot",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorerforearm",
+   "name": "Gorerforearm",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorerhand",
+   "name": "Gorerhand",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "gorershoulder",
+   "name": "Gorershoulder",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gorerthigh",
+   "name": "Gorerthigh",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "gunstrapswoven",
+   "name": "Woven Gun Sling",
+   "category": "Other",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "hairaccsband",
+   "name": "Hairaccsband",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "hairaccsclip",
+   "name": "Hairaccsclip",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "003",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "hairafro",
+   "name": "Hairafro",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "005",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "019"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "006",
+     "009",
+     "010",
+     "011",
+     "012",
+     "014",
+     "015",
+     "016",
+     "017",
+     "018"
+    ]
+   }
+  },
+  {
+   "family": "hairafropuff",
+   "name": "Hairafropuff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "005"
+    ],
+    "mr1": [
+     "001",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "hairbob",
+   "name": "Hairbob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "015",
+     "016",
+     "017",
+     "018",
+     "019",
+     "020",
+     "023",
+     "024",
+     "025",
+     "028"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "014",
+     "021",
+     "022",
+     "025",
+     "027"
+    ]
+   }
+  },
+  {
+   "family": "hairbouffant",
+   "name": "Hairbouffant",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "hairboxbraid",
+   "name": "Hairboxbraid",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "003",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "hairbun",
+   "name": "Hairbun",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "017",
+     "018",
+     "019",
+     "020",
+     "021",
+     "022",
+     "023",
+     "024",
+     "025",
+     "026",
+     "027",
+     "028",
+     "035"
+    ],
+    "mr1": [
+     "002",
+     "004",
+     "010",
+     "011",
+     "029",
+     "030",
+     "031",
+     "032",
+     "033",
+     "034"
+    ]
+   }
+  },
+  {
+   "family": "hairbuzzcut",
+   "name": "Hairbuzzcut",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "006"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013"
+    ]
+   }
+  },
+  {
+   "family": "haircaesar",
+   "name": "Haircaesar",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mk1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "haircap",
+   "name": "Haircap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "haircombover",
+   "name": "Haircombover",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "haircornrows",
+   "name": "Haircornrows",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "015"
+    ],
+    "mr1": [
+     "001",
+     "003",
+     "010",
+     "011",
+     "013",
+     "014"
+    ]
+   }
+  },
+  {
+   "family": "haircrew",
+   "name": "Haircrew",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "haircurtains",
+   "name": "Haircurtains",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "hairdreadlocks",
+   "name": "Hairdreadlocks",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "030",
+     "031",
+     "032",
+     "033",
+     "034"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "017",
+     "018",
+     "019",
+     "020",
+     "021",
+     "022",
+     "023",
+     "024",
+     "026",
+     "027",
+     "028",
+     "029",
+     "036",
+     "037",
+     "038",
+     "039",
+     "040"
+    ]
+   }
+  },
+  {
+   "family": "hairdutchbraid",
+   "name": "Hairdutchbraid",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "haireartuck",
+   "name": "Haireartuck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "hairfingerwave",
+   "name": "Hairfingerwave",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "hairflattop",
+   "name": "Hairflattop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "hairflow",
+   "name": "Hairflow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "006",
+     "014",
+     "021"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "004",
+     "005",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "015",
+     "016",
+     "017",
+     "018",
+     "019",
+     "020",
+     "022",
+     "023",
+     "024",
+     "025",
+     "026",
+     "027",
+     "028"
+    ]
+   }
+  },
+  {
+   "family": "hairfohawk",
+   "name": "Hairfohawk",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "hairfrenchbraid",
+   "name": "Hairfrenchbraid",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "hairhalfbun",
+   "name": "Hairhalfbun",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003",
+     "004",
+     "005"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "hairhightop",
+   "name": "Hairhightop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "hairknot",
+   "name": "Hairknot",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "hairlob",
+   "name": "Hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "017",
+     "018",
+     "019",
+     "020",
+     "021",
+     "022",
+     "023",
+     "026",
+     "027",
+     "028",
+     "029",
+     "030",
+     "031",
+     "034",
+     "035",
+     "036",
+     "037",
+     "038",
+     "040",
+     "041",
+     "042",
+     "043",
+     "044",
+     "045",
+     "046",
+     "047",
+     "048",
+     "049",
+     "050",
+     "051",
+     "052",
+     "053"
+    ],
+    "mr1": [
+     "024",
+     "025",
+     "032",
+     "033",
+     "047",
+     "048"
+    ]
+   }
+  },
+  {
+   "family": "hairmohawk",
+   "name": "Hairmohawk",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "hairmullet",
+   "name": "Hairmullet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "012",
+     "013",
+     "014",
+     "016",
+     "017",
+     "018",
+     "019",
+     "020"
+    ]
+   }
+  },
+  {
+   "family": "hairpigtails",
+   "name": "Hairpigtails",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009"
+    ]
+   }
+  },
+  {
+   "family": "hairpixie",
+   "name": "Hairpixie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "004",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "017"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "hairpompadour",
+   "name": "Hairpompadour",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "hairponytail",
+   "name": "Hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "017",
+     "018",
+     "019",
+     "023",
+     "024",
+     "025",
+     "026",
+     "027",
+     "028",
+     "029",
+     "030",
+     "031",
+     "032",
+     "033",
+     "034",
+     "035",
+     "036",
+     "037",
+     "038",
+     "040",
+     "041",
+     "042",
+     "043",
+     "044",
+     "045",
+     "046",
+     "048"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "002",
+     "003",
+     "004",
+     "005",
+     "020",
+     "021",
+     "022"
+    ]
+   }
+  },
+  {
+   "family": "hairquiff",
+   "name": "Hairquiff",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "hairreceding",
+   "name": "Hairreceding",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013"
+    ]
+   }
+  },
+  {
+   "family": "hairspiky",
+   "name": "Hairspiky",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002",
+     "003"
+    ],
+    "mr1": [
+     "000",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009"
+    ]
+   }
+  },
+  {
+   "family": "hairtopknot",
+   "name": "Hairtopknot",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "004",
+     "005",
+     "007",
+     "008",
+     "009"
+    ],
+    "mr1": [
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "hatbeanie",
+   "name": "Beanie Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "hatboater",
+   "name": "Boater Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "hatbucket",
+   "name": "Bucket Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003",
+     "005",
+     "007"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "hatcampaign",
+   "name": "Campaign Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "hatcaparmy",
+   "name": "Army Cap",
+   "category": "Hats & Caps",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "hatcapcasual",
+   "name": "Casual Cap",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "004",
+     "006",
+     "007",
+     "008",
+     "009"
+    ],
+    "mi1": [
+     "005"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "006",
+     "007",
+     "008",
+     "009"
+    ]
+   }
+  },
+  {
+   "family": "hatcowboy",
+   "name": "Cowboy Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003",
+     "004",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "hatfedora",
+   "name": "Fedora Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "005",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "hatflatcap",
+   "name": "Flatcap Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "hatnovelty",
+   "name": "Novelty Hat",
+   "category": "Hats & Caps",
+   "group": "Costumes",
+   "bodies": {
+    "mr1": [
+     "008"
+    ]
+   }
+  },
+  {
+   "family": "hatsun",
+   "name": "Sun Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "hattophat",
+   "name": "Tophat Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "hatuniform",
+   "name": "Uniform Hat",
+   "category": "Hats & Caps",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "hatvisor",
+   "name": "Visor Hat",
+   "category": "Hats & Caps",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "headphonesinner",
+   "name": "Headphonesinner",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "headphonesover",
+   "name": "Headphonesover",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "helmetbaseball",
+   "name": "Baseball Helmet",
+   "category": "Helmets",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "helmetcycle",
+   "name": "Cycle Helmet",
+   "category": "Helmets",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "helmetfirefighter",
+   "name": "Firefighter Helmet",
+   "category": "Helmets",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "helmetfootball",
+   "name": "Football Helmet",
+   "category": "Helmets",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "helmetmotor",
+   "name": "Motor Helmet",
+   "category": "Helmets",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "helmetsafety",
+   "name": "Safety Helmet",
+   "category": "Helmets",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "helmettactical",
+   "name": "Tactical Helmet",
+   "category": "Helmets",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "holsterslegtactical",
+   "name": "Tactical Leg Holster",
+   "category": "Other",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "holsterslegutility",
+   "name": "Utility Leg Holster",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "holstersshoulderpolice",
+   "name": "Police Shoulder Holster",
+   "category": "Other",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "holstersshouldertactical",
+   "name": "Tactical Shoulder Holster",
+   "category": "Other",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "holsterswaistpolice",
+   "name": "Police Waist Holster",
+   "category": "Other",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "holsterswaisttactical",
+   "name": "Tactical Waist Holster",
+   "category": "Other",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "hoodiepullover",
+   "name": "Hoodiepullover",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "004",
+     "011"
+    ],
+    "mb1": [
+     "012"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "005",
+     "006",
+     "007",
+     "009",
+     "010",
+     "013"
+    ]
+   }
+  },
+  {
+   "family": "hoodiezip",
+   "name": "Hoodiezip",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003",
+     "004",
+     "007"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "004",
+     "005",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "jacketbaseball",
+   "name": "Baseball Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "jacketbiker",
+   "name": "Biker Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "003",
+     "004"
+    ],
+    "mr1": [
+     "002",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "jacketblazer",
+   "name": "Blazer Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "jacketblouson",
+   "name": "Blouson Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "jacketbomber",
+   "name": "Bomber Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "jacketcardigan",
+   "name": "Cardigan Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "jacketchore",
+   "name": "Chore Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "jacketcoaching",
+   "name": "Coaching Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "jacketdenim",
+   "name": "Denim Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "004",
+     "005",
+     "007"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "jacketfield",
+   "name": "Field Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "jacketfur",
+   "name": "Fur Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "jacketharrington",
+   "name": "Harrington Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "jacketracer",
+   "name": "Racer Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "jacketrobe",
+   "name": "Robe Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "jacketshacket",
+   "name": "Shacket Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "jacketsuit",
+   "name": "Suit Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002",
+     "004",
+     "008"
+    ],
+    "mb1": [
+     "009"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "005",
+     "006",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "jackettrack",
+   "name": "Track Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "008",
+     "010"
+    ],
+    "mr1": [
+     "002",
+     "004",
+     "008"
+    ]
+   }
+  },
+  {
+   "family": "jacketwingsuit",
+   "name": "Wingsuit Jacket",
+   "category": "Jackets & Coats",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "lashescat",
+   "name": "Lashescat",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "lashesdoll",
+   "name": "Lashesdoll",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "lashesnatural",
+   "name": "Lashesnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "lashesopen",
+   "name": "Lashesopen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "leghairfull",
+   "name": "Leg Hairfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "006"
+    ],
+    "mo1": [
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "lightssports",
+   "name": "Lightssports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "lingeriebodysuit",
+   "name": "Lingeriebodysuit",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "lingerieteddy",
+   "name": "Lingerieteddy",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "mannequinheadanamorphic",
+   "name": "Mannequinheadanamorphic",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinheadfigure",
+   "name": "Mannequinheadfigure",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinheadstylized",
+   "name": "Mannequinheadstylized",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinlowerbodyanamorphic",
+   "name": "Mannequinlowerbodyanamorphic",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinlowerbodyfigure",
+   "name": "Mannequinlowerbodyfigure",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinlowerbodystylized",
+   "name": "Mannequinlowerbodystylized",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinstandfigure",
+   "name": "Mannequinstandfigure",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinupperbodyanamorphic",
+   "name": "Mannequinupperbodyanamorphic",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinupperbodyfigure",
+   "name": "Mannequinupperbodyfigure",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "mannequinupperbodystylized",
+   "name": "Mannequinupperbodystylized",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "masksdiving",
+   "name": "Diving Mask",
+   "category": "Masks",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "masksdust",
+   "name": "Dust Mask",
+   "category": "Masks",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "masksgas",
+   "name": "Gas Mask",
+   "category": "Masks",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "masksmasquerade",
+   "name": "Masquerade Mask",
+   "category": "Masks",
+   "group": "Costumes",
+   "bodies": {
+    "fr1": [
+     "011"
+    ],
+    "mr1": [
+     "011"
+    ]
+   }
+  },
+  {
+   "family": "masksnovelty",
+   "name": "Novelty Mask",
+   "category": "Masks",
+   "group": "Novelty Masks",
+   "bodies": {
+    "fr1": [
+     "027",
+     "043",
+     "046",
+     "047",
+     "048",
+     "049",
+     "050",
+     "051",
+     "052",
+     "055",
+     "068",
+     "069",
+     "070",
+     "075"
+    ],
+    "mr1": [
+     "005",
+     "009",
+     "012",
+     "027",
+     "030",
+     "044",
+     "045",
+     "046",
+     "047",
+     "048",
+     "049",
+     "050",
+     "051",
+     "052",
+     "053",
+     "054",
+     "057",
+     "058",
+     "059",
+     "060",
+     "063",
+     "064",
+     "065",
+     "066",
+     "067",
+     "068",
+     "069",
+     "070",
+     "071",
+     "072",
+     "073",
+     "074"
+    ]
+   }
+  },
+  {
+   "family": "masksrespirator",
+   "name": "Respirator Mask",
+   "category": "Masks",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "maskssurgical",
+   "name": "Surgical Mask",
+   "category": "Masks",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "maskstactical",
+   "name": "Tactical Mask",
+   "category": "Masks",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ],
+    "mb1": [
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "maskstape",
+   "name": "Tape Mask",
+   "category": "Masks",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "medicaldressing",
+   "name": "Dressing Medical",
+   "category": "Other",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "mustachechevron",
+   "name": "Mustachechevron",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "mustachehorseshoe",
+   "name": "Mustachehorseshoe",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "mustachehungarian",
+   "name": "Mustachehungarian",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "necklacebead",
+   "name": "Necklacebead",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "005",
+     "006",
+     "007",
+     "009"
+    ],
+    "mr1": [
+     "001",
+     "003",
+     "008",
+     "012"
+    ]
+   }
+  },
+  {
+   "family": "necklacechain",
+   "name": "Necklacechain",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "004",
+     "005",
+     "012",
+     "014",
+     "015",
+     "019",
+     "020",
+     "026"
+    ],
+    "mb1": [
+     "025"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "006",
+     "007",
+     "008",
+     "009",
+     "015",
+     "018",
+     "021",
+     "022",
+     "023",
+     "024"
+    ]
+   }
+  },
+  {
+   "family": "necklacechoker",
+   "name": "Necklacechoker",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "necklacecustom",
+   "name": "Necklacecustom",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "necklacefestoon",
+   "name": "Necklacefestoon",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "necklacemulti",
+   "name": "Necklacemulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003",
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "necklacependant",
+   "name": "Necklacependant",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "004",
+     "005",
+     "006",
+     "009",
+     "011",
+     "012",
+     "014",
+     "015",
+     "019",
+     "022",
+     "023",
+     "026",
+     "028",
+     "029",
+     "031",
+     "032",
+     "034",
+     "036",
+     "041",
+     "045",
+     "047",
+     "048",
+     "050",
+     "053",
+     "055",
+     "064",
+     "066",
+     "068"
+    ],
+    "mr1": [
+     "000",
+     "003",
+     "007",
+     "008",
+     "010",
+     "011",
+     "012",
+     "013",
+     "014",
+     "017",
+     "021",
+     "024",
+     "030",
+     "043",
+     "044",
+     "045",
+     "046",
+     "048",
+     "049",
+     "051",
+     "053",
+     "054",
+     "056",
+     "059",
+     "062",
+     "065",
+     "067",
+     "069"
+    ]
+   }
+  },
+  {
+   "family": "necklaceriviere",
+   "name": "Necklaceriviere",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "necklacewoven",
+   "name": "Necklacewoven",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "neckwearbowtie",
+   "name": "Neckwearbowtie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "neckwearcravat",
+   "name": "Neckwearcravat",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "neckwearpussybow",
+   "name": "Neckwearpussybow",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "neckwearsailortie",
+   "name": "Neckwearsailortie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "neckwearstethoscope",
+   "name": "Neckwearstethoscope",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "neckweartie",
+   "name": "Neckweartie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002"
+    ],
+    "mb1": [
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "pantsbiker",
+   "name": "Biker Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "pantscargo",
+   "name": "Cargo Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "006",
+     "011",
+     "012",
+     "013",
+     "016",
+     "018",
+     "020",
+     "021",
+     "022"
+    ],
+    "mb1": [
+     "014"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "008",
+     "010",
+     "019"
+    ]
+   }
+  },
+  {
+   "family": "pantschinos",
+   "name": "Chinos Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003",
+     "004",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "pantscropped",
+   "name": "Crop Ped Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "008",
+     "012",
+     "013"
+    ],
+    "mr1": [
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "pantsdress",
+   "name": "Dress Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003",
+     "005",
+     "006",
+     "007",
+     "013",
+     "016",
+     "018"
+    ],
+    "mb1": [
+     "017"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "004",
+     "008",
+     "009",
+     "010",
+     "015"
+    ]
+   }
+  },
+  {
+   "family": "pantsduty",
+   "name": "Duty Pants",
+   "category": "Pants",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "pantsjeans",
+   "name": "Jeans Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "040"
+    ],
+    "fo1": [
+     "000"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "004",
+     "005",
+     "007",
+     "008",
+     "009",
+     "018",
+     "019",
+     "020",
+     "023",
+     "025",
+     "028",
+     "029",
+     "032",
+     "034",
+     "044",
+     "047"
+    ],
+    "mb1": [
+     "036",
+     "037"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mo1": [
+     "000"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003",
+     "006",
+     "007",
+     "011",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "017",
+     "018",
+     "024",
+     "026",
+     "027",
+     "031",
+     "045",
+     "046"
+    ]
+   }
+  },
+  {
+   "family": "pantsleggings",
+   "name": "Leg Gings Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "007"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "004",
+     "005",
+     "006",
+     "008"
+    ]
+   }
+  },
+  {
+   "family": "pantspyjama",
+   "name": "Pyjama Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "pantsscrubs",
+   "name": "Scrubs Pants",
+   "category": "Pants",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "pantstactical",
+   "name": "Tactical Pants",
+   "category": "Pants",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mb1": [
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "pantstrack",
+   "name": "Track Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002",
+     "004",
+     "008",
+     "011",
+     "014",
+     "015"
+    ],
+    "mb1": [
+     "015"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mo1": [
+     "000",
+     "016"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003",
+     "005",
+     "007",
+     "010",
+     "012",
+     "013",
+     "014"
+    ]
+   }
+  },
+  {
+   "family": "pantsturnout",
+   "name": "Turnout Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "pantswingsuit",
+   "name": "Wingsuit Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "pantswork",
+   "name": "Work Pants",
+   "category": "Pants",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "003"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "patchpolicegeneric",
+   "name": "Police Generic Patch",
+   "category": "Other",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "patchswatgeneric",
+   "name": "SWAT Generic Patch",
+   "category": "Other",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvbrowltbar",
+   "name": "Piercinginvbrowltbar",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvbrowlthoop",
+   "name": "Piercinginvbrowlthoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvbrowrtbar",
+   "name": "Piercinginvbrowrtbar",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvbrowrthoop",
+   "name": "Piercinginvbrowrthoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvearlobeshoop",
+   "name": "Piercinginvearlobeshoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvearlobesmulti",
+   "name": "Piercinginvearlobesmulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "004",
+     "006",
+     "008",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvearlobesstud",
+   "name": "Piercinginvearlobesstud",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvliphoop",
+   "name": "Piercinginvliphoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvlipmulti",
+   "name": "Piercinginvlipmulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvnosehoop",
+   "name": "Piercinginvnosehoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003",
+     "004"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvnosemulti",
+   "name": "Piercinginvnosemulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvnosestud",
+   "name": "Piercinginvnosestud",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvupearltmulti",
+   "name": "Piercinginvupearltmulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvupearltstud",
+   "name": "Piercinginvupearltstud",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvupearrtbar",
+   "name": "Piercinginvupearrtbar",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvupearrthoop",
+   "name": "Piercinginvupearrthoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvupearrtmulti",
+   "name": "Piercinginvupearrtmulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "piercinginvupearrtstud",
+   "name": "Piercinginvupearrtstud",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercingsclimbers",
+   "name": "Piercingsclimbers",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "piercingsdangle",
+   "name": "Piercingsdangle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "004"
+    ],
+    "mr1": [
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "piercingsdrop",
+   "name": "Piercingsdrop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "004",
+     "005",
+     "006",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "piercingshoop",
+   "name": "Piercingshoop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "007",
+     "009",
+     "013",
+     "014",
+     "015"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "004",
+     "017"
+    ]
+   }
+  },
+  {
+   "family": "piercingsmulti",
+   "name": "Piercingsmulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "018",
+     "019",
+     "020",
+     "021",
+     "022",
+     "023",
+     "024",
+     "025",
+     "026",
+     "028",
+     "029",
+     "030",
+     "031",
+     "032"
+    ],
+    "mr1": [
+     "002",
+     "003",
+     "004",
+     "005",
+     "013",
+     "014",
+     "015",
+     "016",
+     "017",
+     "026",
+     "027"
+    ]
+   }
+  },
+  {
+   "family": "piercingsstud",
+   "name": "Piercingsstud",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003",
+     "005",
+     "006",
+     "007",
+     "008",
+     "011"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "pinsbadge",
+   "name": "Badge Pin",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "pinsmilitary",
+   "name": "Military Pin",
+   "category": "Other",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_basebottomssports",
+   "name": "Player_story000_00_basebottomssports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_basetopssports",
+   "name": "Player_story000_00_basetopssports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_bootsankle",
+   "name": "Player_story000_00_bootsankle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_brabikini",
+   "name": "Player_story000_00_brabikini",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_brabustier",
+   "name": "Player_story000_00_brabustier",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_browsangle",
+   "name": "Player_story000_00_browsangle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_dresscocktail",
+   "name": "Player_story000_00_dresscocktail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_hairbob",
+   "name": "Player_story000_00_hairbob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "029"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_hairbuzzcut",
+   "name": "Player_story000_00_hairbuzzcut",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_hairpixie",
+   "name": "Player_story000_00_hairpixie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_hairponytail",
+   "name": "Player_story000_00_hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_hoodiezip",
+   "name": "Player_story000_00_hoodiezip",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_jacketbiker",
+   "name": "Player_story000_00_jacketbiker",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_jacketblazer",
+   "name": "Player_story000_00_jacketblazer",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_jacketbomber",
+   "name": "Player_story000_00_jacketbomber",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_jacketdenim",
+   "name": "Player_story000_00_jacketdenim",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_jackettrack",
+   "name": "Player_story000_00_jackettrack",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_lashesnatural",
+   "name": "Player_story000_00_lashesnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_pantscargo",
+   "name": "Player_story000_00_pantscargo",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_pantsjeans",
+   "name": "Player_story000_00_pantsjeans",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_pantsleggings",
+   "name": "Player_story000_00_pantsleggings",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_shadeswrap",
+   "name": "Player_story000_00_shadeswrap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_shirtcrop",
+   "name": "Player_story000_00_shirtcrop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_shirtdress",
+   "name": "Player_story000_00_shirtdress",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_shoescourts",
+   "name": "Player_story000_00_shoescourts",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_shortschinos",
+   "name": "Player_story000_00_shortschinos",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_sweatshirtcrewneck",
+   "name": "Player_story000_00_sweatshirtcrewneck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_tshirtcrop",
+   "name": "Player_story000_00_tshirtcrop",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_tshirtsports",
+   "name": "Player_story000_00_tshirtsports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_00_watchdress",
+   "name": "Player_story000_00_watchdress",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_beardstubble",
+   "name": "Player_story000_01_beardstubble",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_bootschelsea",
+   "name": "Player_story000_01_bootschelsea",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_bootslogger",
+   "name": "Player_story000_01_bootslogger",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_browsflat",
+   "name": "Player_story000_01_browsflat",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_hairbuzzcut",
+   "name": "Player_story000_01_hairbuzzcut",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_hairfohawk",
+   "name": "Player_story000_01_hairfohawk",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_hairmullet",
+   "name": "Player_story000_01_hairmullet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_hairspiky",
+   "name": "Player_story000_01_hairspiky",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_hatcapcasual",
+   "name": "Player_story000_01_hatcapcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_hoodiezip",
+   "name": "Player_story000_01_hoodiezip",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_jacketbomber",
+   "name": "Player_story000_01_jacketbomber",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_jacketcoaching",
+   "name": "Player_story000_01_jacketcoaching",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_jacketdenim",
+   "name": "Player_story000_01_jacketdenim",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_jacketfield",
+   "name": "Player_story000_01_jacketfield",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_jacketharrington",
+   "name": "Player_story000_01_jacketharrington",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_jackettrack",
+   "name": "Player_story000_01_jackettrack",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_lashesnatural",
+   "name": "Player_story000_01_lashesnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_pantscargo",
+   "name": "Player_story000_01_pantscargo",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_pantsjeans",
+   "name": "Player_story000_01_pantsjeans",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_pantswork",
+   "name": "Player_story000_01_pantswork",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_shirtcasual",
+   "name": "Player_story000_01_shirtcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_shoesloafers",
+   "name": "Player_story000_01_shoesloafers",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_shortssports",
+   "name": "Player_story000_01_shortssports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_shortsswim",
+   "name": "Player_story000_01_shortsswim",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_sweatshirtcrewneck",
+   "name": "Player_story000_01_sweatshirtcrewneck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_tshirtcrewneck",
+   "name": "Player_story000_01_tshirtcrewneck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_tshirthenley",
+   "name": "Player_story000_01_tshirthenley",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "player_story000_01_tshirtsports",
+   "name": "Player_story000_01_tshirtsports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "proxycap",
+   "name": "Proxycap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "ringsassort",
+   "name": "Ringsassort",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "012",
+     "013",
+     "018"
+    ],
+    "mr1": [
+     "006",
+     "007",
+     "008",
+     "009"
+    ]
+   }
+  },
+  {
+   "family": "ringsbiker",
+   "name": "Ringsbiker",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "ringsice",
+   "name": "Ringsice",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "007",
+     "008"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "ringsmulti",
+   "name": "Ringsmulti",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "ringssignet",
+   "name": "Ringssignet",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "003",
+     "005",
+     "009"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "008",
+     "012",
+     "013"
+    ]
+   }
+  },
+  {
+   "family": "s01_watchblancgiroux",
+   "name": "S01_watchblancgiroux",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "s01_watchcasual",
+   "name": "S01_watchcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "s01_watchcrowex",
+   "name": "S01_watchcrowex",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "s01_watchdress",
+   "name": "S01_watchdress",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "030"
+    ],
+    "mr1": [
+     "003",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "s01_watchnovak",
+   "name": "S01_watchnovak",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "s01_watchsmart",
+   "name": "S01_watchsmart",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "s01_watchsports",
+   "name": "S01_watchsports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "sc_alien_bodylowergen",
+   "name": "Bodylowergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_alien_bodyuppergen",
+   "name": "Bodyuppergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_boss_demon_bodylowergen",
+   "name": "Demon _bodylowergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_boss_demon_bodyuppergen",
+   "name": "Demon _bodyuppergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_boss_demon_sceyes",
+   "name": "Demon _sceyes",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_boss_demon_scmouth",
+   "name": "Demon _scmouth",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_exploder_demon_bodylowergen",
+   "name": "Demon _bodylowergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_exploder_demon_bodyuppergen",
+   "name": "Demon _bodyuppergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_fast_demon_bodylowergen",
+   "name": "Demon _bodylowergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_fast_demon_bodyuppergen",
+   "name": "Demon _bodyuppergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_fast_demon_fingernailscostume",
+   "name": "Demon _fingernailscostume",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_fast_demon_hairlob",
+   "name": "Demon _hairlob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_fast_demon_toenailscostume",
+   "name": "Demon _toenailscostume",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_slow_demon_bodylowergen",
+   "name": "Demon _bodylowergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sc_slow_demon_bodyuppergen",
+   "name": "Demon _bodyuppergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "scextrahiddenpoly",
+   "name": "Scextrahiddenpoly",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "schelmetdemon",
+   "name": "Demon Helmet",
+   "category": "Helmets",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "schelmetgeneric",
+   "name": "Generic Helmet",
+   "category": "Helmets",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "schornsdemon",
+   "name": "Schornsdemon",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "scloweraccsdemon",
+   "name": "Scloweraccsdemon",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "scupperaccsdemon",
+   "name": "Scupperaccsdemon",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "scupperaccsgeneric",
+   "name": "Scupperaccsgeneric",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "scuppergarmentdemon",
+   "name": "Scuppergarmentdemon",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shadesaviators",
+   "name": "Aviators Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "009",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "shadesbutterfly",
+   "name": "Butterfly Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "shadescateye",
+   "name": "Cateye Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "006",
+     "007"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "shadesnovelty",
+   "name": "Novelty Shades",
+   "category": "Glasses",
+   "group": "Costumes",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "shadesrectangle",
+   "name": "Rectangle Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "004",
+     "005",
+     "006"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "shadesround",
+   "name": "Round Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "005",
+     "006",
+     "012",
+     "013"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "003",
+     "007",
+     "011",
+     "014"
+    ]
+   }
+  },
+  {
+   "family": "shadessafety",
+   "name": "Safety Shades",
+   "category": "Glasses",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shadesshield",
+   "name": "Shield Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "shadessports",
+   "name": "Sports Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shadessquare",
+   "name": "Square Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "003",
+     "004",
+     "007",
+     "015",
+     "016"
+    ],
+    "mr1": [
+     "004",
+     "005",
+     "007",
+     "009",
+     "011",
+     "013",
+     "015",
+     "017",
+     "018",
+     "019",
+     "020"
+    ]
+   }
+  },
+  {
+   "family": "shadeswrap",
+   "name": "Wrap Shades",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "006",
+     "007",
+     "012",
+     "013",
+     "014"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "shirtblouse",
+   "name": "Blouse Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "shirtcasual",
+   "name": "Casual Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "007",
+     "010",
+     "013",
+     "014",
+     "017",
+     "019",
+     "020",
+     "023",
+     "024",
+     "029",
+     "033",
+     "037"
+    ],
+    "mb1": [
+     "000",
+     "001",
+     "002",
+     "037"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "004",
+     "005",
+     "006",
+     "009",
+     "012",
+     "014",
+     "015",
+     "016",
+     "017",
+     "018",
+     "021",
+     "028",
+     "030",
+     "032",
+     "034",
+     "038"
+    ]
+   }
+  },
+  {
+   "family": "shirtcrop",
+   "name": "Crop Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "006",
+     "008",
+     "009"
+    ]
+   }
+  },
+  {
+   "family": "shirtcuban",
+   "name": "Cuban Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "004",
+     "005",
+     "006",
+     "008",
+     "009",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "shirtdress",
+   "name": "Dress Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "005",
+     "006"
+    ],
+    "mb1": [
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "007",
+     "008",
+     "009",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "shirtduty",
+   "name": "Duty Shirt",
+   "category": "Shirts",
+   "group": "Police & Security Gear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "004"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003",
+     "005",
+     "006",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "shirtpajama",
+   "name": "Pajama Shirt",
+   "category": "Shirts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shirttactical",
+   "name": "Tactical Shirt",
+   "category": "Shirts",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "shoesboat",
+   "name": "Boat Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shoesbrogues",
+   "name": "Brogues Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "shoescanvas",
+   "name": "Canvas Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "shoesclogs",
+   "name": "Clogs Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "shoescourts",
+   "name": "Courts Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "008",
+     "009",
+     "010",
+     "011",
+     "013",
+     "014",
+     "015",
+     "017",
+     "020",
+     "021"
+    ]
+   }
+  },
+  {
+   "family": "shoescovers",
+   "name": "Covers Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shoesderby",
+   "name": "Derby Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shoesflipflops",
+   "name": "Flipflops Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "005",
+     "007",
+     "008",
+     "010",
+     "011",
+     "014"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "004",
+     "006",
+     "008",
+     "009",
+     "012",
+     "015"
+    ]
+   }
+  },
+  {
+   "family": "shoesflippers",
+   "name": "Flippers Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shoesloafers",
+   "name": "Loafers Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "004"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003",
+     "005",
+     "007",
+     "008",
+     "011"
+    ]
+   }
+  },
+  {
+   "family": "shoesmoccasin",
+   "name": "Moccasin Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "shoesmonk",
+   "name": "Monk Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shoesnovelty",
+   "name": "Novelty Shoes",
+   "category": "Shoes",
+   "group": "Costumes",
+   "bodies": {
+    "mr1": [
+     "000",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "shoesoxford",
+   "name": "Oxford Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shoessandals",
+   "name": "Sandals Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "006",
+     "007",
+     "008",
+     "011",
+     "012",
+     "016",
+     "017",
+     "019"
+    ],
+    "mr1": [
+     "002",
+     "004",
+     "012",
+     "015"
+    ]
+   }
+  },
+  {
+   "family": "shoesslippers",
+   "name": "Slippers Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "022"
+    ],
+    "mr1": [
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "shoessneakers",
+   "name": "Sneakers Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "008",
+     "009",
+     "010",
+     "011",
+     "016",
+     "017",
+     "018",
+     "020",
+     "022",
+     "025",
+     "027",
+     "030",
+     "031",
+     "033",
+     "043",
+     "050",
+     "054",
+     "057",
+     "059",
+     "060",
+     "062"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "011",
+     "014",
+     "015",
+     "016",
+     "017",
+     "018",
+     "020",
+     "021",
+     "024",
+     "025",
+     "027",
+     "030",
+     "033",
+     "035",
+     "038",
+     "048",
+     "050",
+     "054",
+     "057",
+     "058",
+     "059",
+     "060",
+     "062"
+    ]
+   }
+  },
+  {
+   "family": "shoessports",
+   "name": "Sports Shoes",
+   "category": "Shoes",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "003"
+    ],
+    "mr1": [
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "shoestactical",
+   "name": "Tactical Shoes",
+   "category": "Shoes",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shortsboard",
+   "name": "Board Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "007"
+    ],
+    "mo1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "003",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "shortscargo",
+   "name": "Cargo Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "005",
+     "007"
+    ],
+    "mo1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "008",
+     "009"
+    ]
+   }
+  },
+  {
+   "family": "shortscasual",
+   "name": "Casual Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shortschinos",
+   "name": "Chinos Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "003"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "shortshotpants",
+   "name": "Hotpants Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "004",
+     "005",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "shortsjeans",
+   "name": "Jeans Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "fo1": [
+     "000"
+    ],
+    "fr1": [
+     "001",
+     "003",
+     "004",
+     "008",
+     "009",
+     "011",
+     "014",
+     "016",
+     "018",
+     "020"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "005",
+     "006",
+     "007",
+     "012",
+     "022"
+    ]
+   }
+  },
+  {
+   "family": "shortspajama",
+   "name": "Pajama Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shortssports",
+   "name": "Sports Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "004"
+    ],
+    "mb1": [
+     "000",
+     "002",
+     "012"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "004",
+     "005",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "shortsswim",
+   "name": "Swim Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "008"
+    ]
+   }
+  },
+  {
+   "family": "shortstactical",
+   "name": "Tactical Shorts",
+   "category": "Shorts",
+   "group": "Tactical & Military Gear",
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "shortstrack",
+   "name": "Track Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "004"
+    ],
+    "mo1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "004",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "shortswork",
+   "name": "Work Shorts",
+   "category": "Shorts",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "skirtboho",
+   "name": "Skirtboho",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "skirtpencil",
+   "name": "Skirtpencil",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "019"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "012",
+     "013",
+     "014",
+     "016",
+     "017",
+     "018",
+     "020"
+    ]
+   }
+  },
+  {
+   "family": "skirttube",
+   "name": "Skirttube",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "slingsmedical",
+   "name": "Medical Sling",
+   "category": "Other",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sockssports",
+   "name": "Sockssports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "specialcasegeneric",
+   "name": "Specialcasegeneric",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mi1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "specialcasesinglepoly",
+   "name": "Specialcasesinglepoly",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "specsaviators",
+   "name": "Aviators Glasses",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "specsbutterfly",
+   "name": "Butterfly Glasses",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "specscateye",
+   "name": "Cateye Glasses",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "specsrectangle",
+   "name": "Rectangle Glasses",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "003",
+     "006"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "specsround",
+   "name": "Round Glasses",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "003",
+     "005",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "specssafety",
+   "name": "Safety Glasses",
+   "category": "Glasses",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "specssquare",
+   "name": "Square Glasses",
+   "category": "Glasses",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "006",
+     "011"
+    ],
+    "mr1": [
+     "000",
+     "005",
+     "007",
+     "008",
+     "011",
+     "012",
+     "013"
+    ]
+   }
+  },
+  {
+   "family": "strapduffle",
+   "name": "Duffle Strap",
+   "category": "Bags",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "stubbleregular",
+   "name": "Stubbleregular",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "suspendersclip",
+   "name": "Suspendersclip",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "sweatshirtcrewneck",
+   "name": "Sweatshirtcrewneck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mr1": [
+     "002",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "sweatshirtturtleneck",
+   "name": "Sweatshirtturtleneck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "sweatshirtvneck",
+   "name": "Sweatshirtvneck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "sweatshirtzipneck",
+   "name": "Sweatshirtzipneck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "swimsuithalter",
+   "name": "Swimsuithalter",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fo1": [
+     "006"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "008"
+    ]
+   }
+  },
+  {
+   "family": "swimsuitlongsleeve",
+   "name": "Swimsuitlongsleeve",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "swimsuitplunge",
+   "name": "Swimsuitplunge",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002",
+     "003",
+     "004",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "swimsuitsport",
+   "name": "Swimsuitsport",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "007"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "swimsuittankini",
+   "name": "Swimsuittankini",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "tanktopcasual",
+   "name": "Tanktopcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "004",
+     "005",
+     "007",
+     "010",
+     "012",
+     "013",
+     "014",
+     "015",
+     "016",
+     "019",
+     "020",
+     "022",
+     "023",
+     "025",
+     "026",
+     "027",
+     "028",
+     "029",
+     "032",
+     "034"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "006",
+     "008",
+     "009",
+     "011",
+     "030",
+     "036"
+    ]
+   }
+  },
+  {
+   "family": "tanktopcropped",
+   "name": "Tanktopcropped",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "022"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "009",
+     "010",
+     "011",
+     "013",
+     "015",
+     "016",
+     "017",
+     "021",
+     "023"
+    ]
+   }
+  },
+  {
+   "family": "tanktopsports",
+   "name": "Tanktopsports",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "003"
+    ],
+    "mb1": [
+     "000"
+    ],
+    "mr1": [
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "tapepasties",
+   "name": "Tape Pasties",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "teethaccsgrills",
+   "name": "Teethaccsgrills",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "001",
+     "002",
+     "004"
+    ]
+   }
+  },
+  {
+   "family": "teethmodular",
+   "name": "Teethmodular",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mk1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "toenailsnatural",
+   "name": "Toenailsnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "towelneck",
+   "name": "Towel Neck",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "towelshower",
+   "name": "Towel Shower",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "001"
+    ],
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "tshirtcrewneck",
+   "name": "Crewneck T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "004",
+     "005",
+     "007",
+     "015",
+     "017",
+     "018",
+     "020",
+     "022",
+     "023",
+     "027",
+     "028",
+     "031",
+     "033",
+     "035",
+     "037",
+     "041"
+    ],
+    "mb1": [
+     "000",
+     "001",
+     "026"
+    ],
+    "mi1": [
+     "000"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mo1": [
+     "000",
+     "030"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "014",
+     "016",
+     "017",
+     "019",
+     "022",
+     "024",
+     "026",
+     "029",
+     "032",
+     "034",
+     "035",
+     "041"
+    ]
+   }
+  },
+  {
+   "family": "tshirtcrop",
+   "name": "Crop T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "010"
+    ]
+   }
+  },
+  {
+   "family": "tshirthenley",
+   "name": "Henley T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "tshirtoffshoulder",
+   "name": "Offshoulder T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "tshirtpolo",
+   "name": "Polo T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "014"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "003",
+     "006",
+     "013"
+    ],
+    "mb1": [
+     "014"
+    ],
+    "mk1": [
+     "000"
+    ],
+    "mo1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005",
+     "007",
+     "008",
+     "009",
+     "010",
+     "015",
+     "016"
+    ]
+   }
+  },
+  {
+   "family": "tshirtraglan",
+   "name": "Raglan T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "tshirtscoop",
+   "name": "Scoop T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fo1": [
+     "000"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "tshirtscrubs",
+   "name": "Scrubs T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": "Uniforms & Workwear",
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "tshirtsports",
+   "name": "Sports T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "004",
+     "005",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "tshirtvneck",
+   "name": "Vneck T-Shirt",
+   "category": "T-Shirts & Tops",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "002",
+     "003",
+     "004",
+     "008"
+    ],
+    "mb1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "002",
+     "007"
+    ]
+   }
+  },
+  {
+   "family": "u_f_o_rhonda_tanktopcasual",
+   "name": "U_f_o_rhonda_tanktopcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_f_o_up_rhonda_hairpixie",
+   "name": "U_f_o_up_rhonda_hairpixie",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_clint_beardfull",
+   "name": "U_m_m_clint_beardfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_clint_hairreceding",
+   "name": "U_m_m_clint_hairreceding",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_beardfull",
+   "name": "U_m_m_farm_monster_man_beardfull",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_bodylowergen",
+   "name": "U_m_m_farm_monster_man_bodylowergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_bodyuppergen",
+   "name": "U_m_m_farm_monster_man_bodyuppergen",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_bootslogger",
+   "name": "U_m_m_farm_monster_man_bootslogger",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_eyesgeneric",
+   "name": "U_m_m_farm_monster_man_eyesgeneric",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_jacketfield",
+   "name": "U_m_m_farm_monster_man_jacketfield",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_pantsjeans",
+   "name": "U_m_m_farm_monster_man_pantsjeans",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_shirtcasual",
+   "name": "U_m_m_farm_monster_man_shirtcasual",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_farm_monster_man_teethgaps",
+   "name": "U_m_m_farm_monster_man_teethgaps",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_raymond_hairdreadlocks",
+   "name": "U_m_m_raymond_hairdreadlocks",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_tower_able_00_bearddutch",
+   "name": "U_m_m_tower_able_00_bearddutch",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_tower_able_browsangle",
+   "name": "U_m_m_tower_able_browsangle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_tower_able_lashesnatural",
+   "name": "U_m_m_tower_able_lashesnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_tower_able_necklacependant",
+   "name": "U_m_m_tower_able_necklacependant",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mo1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_tower_raymond_browsangle",
+   "name": "U_m_m_tower_raymond_browsangle",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_m_tower_raymond_lashesnatural",
+   "name": "U_m_m_tower_raymond_lashesnatural",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "u_m_o_vern_hairponytail",
+   "name": "U_m_o_vern_hairponytail",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "undiesboxers",
+   "name": "Undiesboxers",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "undiesbriefs",
+   "name": "Undiesbriefs",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "undiesgstring",
+   "name": "Undiesgstring",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "000"
+    ],
+    "fo1": [
+     "000"
+    ],
+    "fr1": [
+     "000",
+     "001",
+     "002",
+     "003",
+     "004",
+     "005"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "undieshipshorts",
+   "name": "Undieshipshorts",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "undiesjammers",
+   "name": "Undiesjammers",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "000"
+    ],
+    "mo1": [
+     "001"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "undiesswimming",
+   "name": "Undiesswimming",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fo1": [
+     "022"
+    ],
+    "fr1": [
+     "002",
+     "003",
+     "004",
+     "005",
+     "006",
+     "007",
+     "008",
+     "009",
+     "010",
+     "011",
+     "012",
+     "013",
+     "015",
+     "019",
+     "024"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "014"
+    ]
+   }
+  },
+  {
+   "family": "undiestanga",
+   "name": "Undiestanga",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "undiesthong",
+   "name": "Undiesthong",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fb1": [
+     "006",
+     "007"
+    ],
+    "fr1": [
+     "000",
+     "004",
+     "005"
+    ],
+    "mb1": [
+     "000"
+    ],
+    "mo1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "vestnolapel",
+   "name": "No-Lapel Vest",
+   "category": "Vests & Gilets",
+   "group": null,
+   "bodies": {
+    "mb1": [
+     "007"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002",
+     "006"
+    ]
+   }
+  },
+  {
+   "family": "vestshawlcollar",
+   "name": "Shawl Collar Vest",
+   "category": "Vests & Gilets",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "watchblancgiroux",
+   "name": "Blancgiroux Watch",
+   "category": "Watches",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "watchcasual",
+   "name": "Casual Watch",
+   "category": "Watches",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001",
+     "005"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "watchcrowex",
+   "name": "Crowex Watch",
+   "category": "Watches",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "watchdress",
+   "name": "Dress Watch",
+   "category": "Watches",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "001",
+     "003",
+     "005"
+    ]
+   }
+  },
+  {
+   "family": "watchmedici",
+   "name": "Medici Watch",
+   "category": "Watches",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "watchnovak",
+   "name": "No Vak Watch",
+   "category": "Watches",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "watchsmart",
+   "name": "Smart Watch",
+   "category": "Watches",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "watchsports",
+   "name": "Sports Watch",
+   "category": "Watches",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "001"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "003"
+    ]
+   }
+  },
+  {
+   "family": "wigsbob",
+   "name": "Wigsbob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "wigslob",
+   "name": "Wigslob",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "wrapbalaclava",
+   "name": "Balaclava Wrap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000",
+     "001",
+     "002"
+    ],
+    "mr1": [
+     "000",
+     "001",
+     "002"
+    ]
+   }
+  },
+  {
+   "family": "wrapbandana",
+   "name": "Bandana Wrap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "wraphood",
+   "name": "Hood Wrap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  },
+  {
+   "family": "wrapneckgaiter",
+   "name": "Neckgaiter Wrap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000"
+    ]
+   }
+  },
+  {
+   "family": "wrapscuba",
+   "name": "Scuba Wrap",
+   "category": "Other",
+   "group": null,
+   "bodies": {
+    "fr1": [
+     "000"
+    ],
+    "mr1": [
+     "000",
+     "001"
+    ]
+   }
+  }
+ ]
+}

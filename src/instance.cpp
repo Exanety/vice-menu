@@ -289,9 +289,9 @@ void release() {
 }
 
 std::string status() {
-    if (!g_shared) return "no check";
-    return util::fmt("%s (game changed hands %lld time%s)", g_owner ? "this copy runs the game" : "waiting",
-                     (long long)g_shared->claims, g_shared->claims == 1 ? "" : "s");
+    if (!g_shared) return i18n::tr("no check");
+    return util::fmt("%s (game changed hands %lld time%s)", i18n::tr(g_owner ? "this copy runs the game" : "waiting").c_str(),
+                     (long long)g_shared->claims, i18n::plural(g_shared->claims));
 }
 
 }  // namespace instance

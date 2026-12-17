@@ -1,9 +1,3 @@
-a_c_alligator_01
-a_c_bat_01
-a_c_crawfish_01
-a_c_goosecanada_01
-a_c_parrot_01
-a_c_turkeywild_01
 cra_frog_bullamerican_m_00
 cra_frog_bullcssmmghh_m_00
 cra_frog_leopardsouthern_m_00

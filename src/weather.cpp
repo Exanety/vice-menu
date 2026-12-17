@@ -55,6 +55,12 @@ const char* const kRainMods[] = {nullptr, "w_mod_precip_0", "w_mod_precip_100_dr
                                  "w_mod_precip_100_rain", "w_mod_precip_100_heavyrain"};
 const char* const kWindNames[] = {"Weather Decides", "Calm", "Breeze", "Windy", "Strong", "Gale"};
 const float kWind[] = {-1.0f, 0.0f, 3.0f, 6.0f, 9.0f, 12.0f};
+// VICE: Wet Roads. The native named SET_WIND_DIRECTION (0xA0A82DD5D52BBF6E) is misnamed: it sets the weather's wetness
+// override, which the wetness update uses in place of the rain's when it is 0 or more (negative: the weather's). Puddles
+// follow the wetness. Checked in the game exe (handler 0x3E92150 -> 0x3E950E0, read at 0xD74C1B); VImenu found it first.
+const char* const kWetNames[] = {"Weather Decides", "Dry", "Damp", "Wet", "Soaked"};
+const float kWet[] = {-1.0f, 0.0f, 0.35f, 0.7f, 1.0f};
+int g_wet = 0;
 
 // Snow: the weather it sits on (it needs one that precipitates), the hail module's strength, the snow level.
 struct SnowLevel { const char* name; const char* weather; float hail; float level; float wind; };
@@ -323,7 +329,8 @@ void backToNormal() {
     if (g_snow) snowOff();
     if (!fxOn()) tcClear();
     releaseWeather();
-    g_rain = g_wind = 0;
+    g_rain = g_wind = g_wet = 0;
+    MISC::SET_WIND_DIRECTION(-1.0f);  // Wet Roads: the weather's wetness
     MISC::SET_RAIN(-1.0f);  // up to 0.9.1 the Rain list set this; hand it back too
     MISC::SET_WIND_SPEED(-1.0f);
     util::log("weather: back to the game's (persistent now 0x%08X, next 0x%08X)", forcedPersist(),
@@ -399,7 +406,7 @@ void dumpTypes() {
 
 void reset() {
     for (int& i : g_fxSel) i = 0;
-    if (g_cur >= 0 || g_keep || g_rain || g_wind || g_snow || g_tcHash) backToNormal();
+    if (g_cur >= 0 || g_keep || g_rain || g_wind || g_wet || g_snow || g_tcHash) backToNormal();
 }
 
 // The effect picked in list `group`, or with its Off the weather's own module back (Rain, Snow) or none.
@@ -432,6 +439,7 @@ int buildEffects() {
         for (int i = 0; i < f.count; ++i) names.push_back(f.list[i].label);
         m.list(f.label, &g_fxSel[g], names, f.desc, [g] { pickEffect(g); }).exp();
     }
+    tricks::thermalRow(m);
     m.section("Strength");
     m.integer("Effect Strength", &g_fxStrength, 10, 100, 10, "%d%%", "How strong the effect is.", [] {
          if (!fxOn()) return;
@@ -452,7 +460,7 @@ void addItems(int menu) {
             const std::string desc = util::fmt(i18n::tr("%s weather (%s).").c_str(), i18n::tr(kGroupNames[g]).c_str(), kTypes[i].id);
             ui::get(sub[g]).action(kTypes[i].label, desc,
                                    [i] { apply(i); })
-                .val([i] { return g_cur == i ? std::string("On") : std::string(); });
+                .val([i] { return g_cur == i ? i18n::tr("On") : std::string(); });
         }
     }
     const int more = ui::create("More Weather Types");
@@ -466,6 +474,7 @@ void addItems(int menu) {
     ui::get(menu)
         .list("Weather", &g_sel, names, "Sets the weather at once, clouds and all, and it stays: the weather cycle waits.",
               [] { if (g_sel >= 0 && g_sel < int(g_main.size())) apply(g_main[size_t(g_sel)]); })
+        .quietRestore()  // the pick comes back; Keep This Weather (if it was on) puts it on again (Remember Options)
         .link("More Weather Types", more, "Every other weather type of the game: classic, seasonal and mission weathers.")
         .toggle("Keep This Weather", &g_keep,
                 "Also stops the game's weather updates, and puts the weather back at once if a mission or script "
@@ -482,6 +491,11 @@ void addItems(int menu) {
         .list("Wind", &g_wind, std::vector<std::string>(std::begin(kWindNames), std::end(kWindNames)),
               "Wind speed: trees, flags, waves. Weather Decides hands it back.",
               [] { MISC::SET_WIND_SPEED(kWind[g_wind]); })
+        .list("Wet Roads", &g_wet, std::vector<std::string>(std::begin(kWetNames), std::end(kWetNames)),
+              "How wet the streets look, shine and puddles, whatever the sky does: dry in a storm or soaked in the sun. "
+              "Weather Decides hands it back.",
+              [] { MISC::SET_WIND_DIRECTION(kWet[g_wet]); })
+        .exp().markNew("0.12.1")
         .list("Snow", &g_snowSel, snowNames,
               "GTA VI has no falling snow of its own: this is its hail effect (white flakes falling) on a rainy sky, "
               "with the game's snow level for snow on cars and specks on the grass. Off goes back to the weather before.",

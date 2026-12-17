@@ -50,6 +50,7 @@
 #include "kerosene.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <set>
@@ -247,7 +248,68 @@ bool readable(uint64_t p, size_t n) {
             return false;
     return true;
 }
+// The regions one read has already found readable (0.11.1). readable() is a VirtualQuery system call per page, and a read
+// of a lead's pieces asked it four times a piece: several hundred calls, twice a second while Wear Their Look's guard ran.
+// VirtualQuery answers for a whole region of pages with the same state, so one answer covers every later address in it.
+// A plain struct, so the guarded routines below can hold one.
+//
+// Kept from one read to the next (0.11.1, perf_log): each VirtualQuery of the game's large heaps took long enough that
+// the dozens a read still made cost 4-10 ms, once a second while Wear Their Look's guard watched a lead. The game's
+// pieces live in the same few heap regions read after read, so they're asked about once. Memory that changes after
+// that is still safe: the reads are guarded, a fault (or a page found unreadable) forgets every region known, and the
+// next read asks again. What VirtualQuery is there to keep away (a guard page, as on a thread's stack) isn't in a heap.
+struct Regions {
+    uint64_t lo[48], hi[48];
+    int n;
+};
+bool readableIn(Regions& r, uint64_t p, size_t n) {
+    if (p < 0x10000 || p + n < p) return false;
+    for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000) {
+        bool known = false;
+        for (int i = 0; i < r.n && !known; ++i) known = q >= r.lo[i] && q < r.hi[i];
+        if (known) continue;
+        MEMORY_BASIC_INFORMATION mi;
+        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+            (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
+            return false;
+        const uint64_t lo = reinterpret_cast<uint64_t>(mi.BaseAddress), hi = lo + mi.RegionSize;
+        const int slot = r.n < 48 ? r.n++ : int((q >> 12) % 48);  // full: one of them makes room
+        r.lo[slot] = lo;
+        r.hi[slot] = hi;
+    }
+    return true;
+}
 bool same(uint64_t rva, const uint8_t* sig, size_t n) { return readable(g_base + rva, n) && memcmp(reinterpret_cast<const void*>(g_base + rva), sig, n) == 0; }
+// 0.12.1: says which routine's first bytes differ and what is there, so a log from a layer that patches the image
+// (Vodka 4.3, issue report) shows where the signature moved instead of only "failed".
+bool sameLogged(const char* name, uint64_t rva, const uint8_t* sig, size_t n) {
+    if (same(rva, sig, n)) return true;
+    char want[64] = {}, got[64] = {};
+    for (size_t i = 0; i < n && i < 16; ++i) snprintf(want + i * 3, 4, "%02X ", sig[i]);
+    if (readable(g_base + rva, n))
+        for (size_t i = 0; i < n && i < 16; ++i) snprintf(got + i * 3, 4, "%02X ", reinterpret_cast<const uint8_t*>(g_base + rva)[i]);
+    else snprintf(got, sizeof got, "unreadable");
+    util::log("metaped: %s at game+0x%llX: expected %s, found %s", name, (unsigned long long)rva, want, got);
+    return false;
+}
+
+// 0.12.1: a layer may detour a routine's entry (Vodka 4.3 does for 0x027AB720: E9 rel32 and five NOPs over its first
+// 10 bytes, ViceHook.log of the Vodka report). The game's own callers go through that detour too, and calling it from
+// here does the same; the rest of the routine is still the build's, so it's checked from `prefix` on.
+bool sameOrDetoured(const char* name, uint64_t rva, const uint8_t* sig, size_t n, size_t prefix) {
+    if (same(rva, sig, n)) return true;
+    if (prefix >= 5 && prefix < n && readable(g_base + rva, n)) {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(g_base + rva);
+        bool nops = true;
+        for (size_t i = 5; i < prefix; ++i) nops = nops && p[i] == 0x90;
+        if (p[0] == 0xE9 && nops && memcmp(p + prefix, sig + prefix, n - prefix) == 0) {
+            util::log("metaped: %s at game+0x%llX is detoured by the layer (jmp + nops over its first %u bytes); the rest matches, accepted",
+                      name, (unsigned long long)rva, (unsigned)prefix);
+            return true;
+        }
+    }
+    return sameLogged(name, rva, sig, n);
+}
 
 bool check() {
     if (g_faulted) { g_why = "switched off after a fault this session (ViceHook.log)"; return false; }
@@ -261,8 +323,10 @@ bool check() {
     memcpy(&stamp, reinterpret_cast<const void*>(g_base + pe + 8), 4);
     memcpy(&size, reinterpret_cast<const void*>(g_base + pe + 0x18 + 0x38), 4);
     if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) { g_why = "needs game build 1.0.2.1"; return false; }
-    if (!same(kResolveRva, kResolveSig, sizeof kResolveSig) || !same(kMetaRva, kMetaSig, sizeof kMetaSig) ||
-        !same(kRemoveRva, kRemoveSig, sizeof kRemoveSig)) {
+    const bool okResolve = sameLogged("resolve", kResolveRva, kResolveSig, sizeof kResolveSig);
+    const bool okMeta = sameLogged("meta", kMetaRva, kMetaSig, sizeof kMetaSig);
+    const bool okRemove = sameOrDetoured("remove", kRemoveRva, kRemoveSig, sizeof kRemoveSig, 10);
+    if (!okResolve || !okMeta || !okRemove) {
         g_why = "the game's MetaPed routines aren't where 1.0.2.1 has them";
         util::log("metaped: signature check failed, switched off");
         return false;
@@ -333,50 +397,57 @@ bool guardedRemove(uint64_t ped, const Slice* s) {
         return false;
     }
 }
+Regions g_known{};  // the regions the reads below found readable, until one fails
+int forget() {
+    g_known.n = 0;
+    return -1;
+}
 // The component categories, into out (at most kMaxComponents), and each component's definition into defs when given
 // (a different piece in the same category has a different definition). -1 on a fault.
 int guardedList(uint64_t meta, uint32_t* out, uint64_t* defs) {
+    Regions& seen = g_known;
     __try {
-        if (!readable(meta + kCountOff, 8)) return -1;
+        if (!readableIn(seen, meta + kCountOff, 8)) return forget();
         const uint32_t count = *reinterpret_cast<const uint32_t*>(meta + kCountOff);
-        if (count > kMaxComponents) return -1;
+        if (count > kMaxComponents) return forget();
         for (uint32_t i = 0; i < count; ++i) {
             const uint64_t blockAt = meta + kBlocksOff + uint64_t(i / 3) * 8;
-            if (!readable(blockAt, 8)) return -1;
+            if (!readableIn(seen, blockAt, 8)) return forget();
             const uint64_t block = *reinterpret_cast<const uint64_t*>(blockAt);
             const uint64_t entry = block + uint64_t(i % 3) * kEntrySize;
-            if (!readable(entry, 8)) return -1;
+            if (!readableIn(seen, entry, 8)) return forget();
             const uint64_t def = *reinterpret_cast<const uint64_t*>(entry);
-            if (!readable(def + kCatOff, 4)) return -1;
+            if (!readableIn(seen, def + kCatOff, 4)) return forget();
             out[i] = *reinterpret_cast<const uint32_t*>(def + kCatOff);
             if (defs) defs[i] = def;
         }
         return int(count);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return -1;
+        return forget();
     }
 }
 
 // Every component: category, item, definition, and the piece's key when its record holds a valid one. -1 on a fault.
 int guardedWorn(uint64_t meta, Worn* out, uint32_t max) {
+    Regions& seen = g_known;
     __try {
-        if (!readable(meta + kCountOff, 8)) return -1;
+        if (!readableIn(seen, meta + kCountOff, 8)) return forget();
         const uint32_t count = *reinterpret_cast<const uint32_t*>(meta + kCountOff);
-        if (count > kMaxComponents || count > max) return -1;
+        if (count > kMaxComponents || count > max) return forget();
         for (uint32_t i = 0; i < count; ++i) {
             const uint64_t blockAt = meta + kBlocksOff + uint64_t(i / 3) * 8;
-            if (!readable(blockAt, 8)) return -1;
+            if (!readableIn(seen, blockAt, 8)) return forget();
             const uint64_t entry = *reinterpret_cast<const uint64_t*>(blockAt) + uint64_t(i % 3) * kEntrySize;
-            if (!readable(entry, 16)) return -1;
+            if (!readableIn(seen, entry, 16)) return forget();
             const uint64_t def = *reinterpret_cast<const uint64_t*>(entry);
-            if (!readable(def + kItemOff, 8)) return -1;
+            if (!readableIn(seen, def + kItemOff, 8)) return forget();
             Worn& w = out[i];
             w = Worn{};
             w.def = def;
             w.item = *reinterpret_cast<const uint32_t*>(def + kItemOff);
             w.cat = *reinterpret_cast<const uint32_t*>(def + kCatOff);
             const uint64_t rec = *reinterpret_cast<const uint64_t*>(entry + kRecordOff);
-            if (!w.item || !readable(rec, kRecordScan + 12)) continue;
+            if (!w.item || !readableIn(seen, rec, kRecordScan + 12)) continue;
             for (uint32_t o = 0; o <= kRecordScan; o += 4) {  // the key, checked: its item, and the 0xFF that ends every key
                 const uint8_t* k = reinterpret_cast<const uint8_t*>(rec + o);
                 uint32_t item = 0;
@@ -391,7 +462,40 @@ int guardedWorn(uint64_t meta, Worn* out, uint32_t max) {
         }
         return int(count);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return -1;
+        return forget();
+    }
+}
+// The lab's raw dump (0.12.1): every component's entry, record and definition bytes. -1 on a fault.
+int guardedRaw(uint64_t meta, RawPiece* out, uint32_t max) {
+    Regions& seen = g_known;
+    __try {
+        if (!readableIn(seen, meta + kCountOff, 8)) return forget();
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(meta + kCountOff);
+        if (count > kMaxComponents || count > max) return forget();
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint64_t blockAt = meta + kBlocksOff + uint64_t(i / 3) * 8;
+            if (!readableIn(seen, blockAt, 8)) return forget();
+            const uint64_t entry = *reinterpret_cast<const uint64_t*>(blockAt) + uint64_t(i % 3) * kEntrySize;
+            if (!readableIn(seen, entry, kEntrySize)) return forget();
+            RawPiece& r = out[i];
+            r = RawPiece{};
+            memcpy(r.entry, reinterpret_cast<const void*>(entry), sizeof r.entry);
+            r.def = *reinterpret_cast<const uint64_t*>(entry);
+            r.rec = *reinterpret_cast<const uint64_t*>(entry + kRecordOff);
+            if (readableIn(seen, r.def, sizeof r.definition)) {
+                memcpy(r.definition, reinterpret_cast<const void*>(r.def), sizeof r.definition);
+                r.item = *reinterpret_cast<const uint32_t*>(r.def + kItemOff);
+                r.cat = *reinterpret_cast<const uint32_t*>(r.def + kCatOff);
+                r.haveDef = true;
+            }
+            if (readableIn(seen, r.rec, sizeof r.record)) {
+                memcpy(r.record, reinterpret_cast<const void*>(r.rec), sizeof r.record);
+                r.haveRecord = true;
+            }
+        }
+        return int(count);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return forget();
     }
 }
 bool guardedRemoveItem(uint32_t ecs, uint32_t item) {
@@ -630,6 +734,17 @@ bool worn(const Ped& p, std::vector<Worn>* out, std::string* why) {
     return true;
 }
 
+bool rawPieces(const Ped& p, std::vector<RawPiece>* out, std::string* why) {
+    out->clear();
+    uint64_t ped = 0, meta = 0;
+    if (!objects(p, &ped, &meta, why)) return false;
+    std::vector<RawPiece> buf(kMaxComponents);  // on the heap: the fibers' stacks are small
+    const int n = guardedRaw(meta, buf.data(), kMaxComponents);
+    if (n < 0) { if (why) *why = "its component list is unreadable"; return false; }
+    out->assign(buf.begin(), buf.begin() + n);
+    return true;
+}
+
 int itemFits(uint32_t item, int gender) {
     if (!canWear(nullptr) || gender < 0 || gender > 1) return -1;
     alignas(16) uint8_t key[16] = {};
@@ -683,9 +798,12 @@ bool dress(const Ped&, const std::vector<uint32_t>& items, std::string* why) {
     if (simDress) simDress(items);
     return true;
 }
+// A ped other than the one simLook stands for (a hidden ped Kerosene makes to read a look): its look, when a test gives one.
+std::function<bool(const Ped&, std::vector<Component>*)> simLookOf;
 bool look(const Ped& p, std::vector<Component>* out, std::string* why) {
     std::vector<uint32_t> cats;
     out->clear();
+    if (simOn && simLookOf && simLookOf(p, out)) return true;
     if (!read(p, &cats, why)) return false;
     for (size_t i = 0; i < cats.size(); ++i) out->push_back({cats[i], i < simDefs.size() && simDefs[i] ? simDefs[i] : cats[i]});
     return true;
@@ -706,6 +824,7 @@ int simLoadRequests = 2;
 std::map<uint32_t, int> simRequests;
 std::set<uint32_t> simNoKey;  // items the game has no key for on this body
 std::set<uint32_t> simKeyless;  // items whose record holds no key (a story model's own pieces)
+std::set<uint32_t> simNoLoad;   // items the game takes requests for but never loads (0.12.0: NPC kit keys in game)
 bool worn(const Ped& p, std::vector<Worn>* out, std::string* why) {
     out->clear();
     std::vector<Component> v;
@@ -720,9 +839,11 @@ bool worn(const Ped& p, std::vector<Worn>* out, std::string* why) {
     }
     return true;
 }
+bool rawPieces(const Ped&, std::vector<RawPiece>* out, std::string* why) { out->clear(); if (why) *why = "needs game build 1.0.2.1"; return false; }
 int simGender = 1;
 int bodyGender(const Ped&) { return simOn ? simGender : -1; }
-int itemFits(uint32_t item, int gender) { return !simOn || gender < 0 ? -1 : simNoKey.count(item) ? 0 : 1; }
+std::set<uint32_t> simUnregistered;  // items no registered kit defines (0.12.0): no key, never loaded, until the test registers them
+int itemFits(uint32_t item, int gender) { return !simOn || gender < 0 ? -1 : simNoKey.count(item) || simUnregistered.count(item) ? 0 : 1; }
 bool removeItem(const Ped&, uint32_t item, std::string* why) {
     if (!supported(why)) return false;
     for (size_t i = simDefs.size(); i-- > 0;)
@@ -730,16 +851,23 @@ bool removeItem(const Ped&, uint32_t item, std::string* why) {
     return true;
 }
 bool canWear(std::string* why) { return supported(why); }
+std::set<uint32_t> simDefaultPackOnly;  // pieces outside the catalog: the key builder has none for them in the default pack
 bool pieceKey(const Ped&, uint32_t item, PieceKey* out, std::string* why, uint32_t pack) {
     *out = PieceKey{};
     if (!supported(why)) return false;
-    if (!item || simNoKey.count(item) || (pack && pack != 0x44E21C90u && simNoKey.count(pack))) { if (why) *why = "the game has no such piece for this body"; return false; }
+    if (!item || simNoKey.count(item) || (pack && pack != 0x44E21C90u && simNoKey.count(pack)) ||
+        ((!pack || pack == 0x44E21C90u) && simDefaultPackOnly.count(item))) { if (why) *why = "the game has no such piece for this body"; return false; }
     out->lo = item;
     out->hi = 0xFF0F0001u;
     out->gender = 1;
     return true;
 }
-int pieceLoaded(const PieceKey& k) { auto it = simRequests.find(uint32_t(k.lo)); return it != simRequests.end() && it->second >= simLoadRequests ? 1 : 0; }
+int pieceLoaded(const PieceKey& k) {
+    if (simNoLoad.count(uint32_t(k.lo))) return 0;
+    if (simUnregistered.count(uint32_t(k.lo))) return 0;  // as in game: the request is taken, the entry fails (state 7)
+    auto it = simRequests.find(uint32_t(k.lo));
+    return it != simRequests.end() && it->second >= simLoadRequests ? 1 : 0;
+}
 bool requestPiece(const PieceKey& k, std::string* why) {
     if (!supported(why)) return false;
     ++simRequests[uint32_t(k.lo)];
@@ -756,6 +884,18 @@ void removePiece(const Ped& p, uint32_t item) {
 }
 bool covers(uint32_t c) { return covering(c); }
 bool bodyPart(uint32_t c) { return find(std::begin(kBody), std::end(kBody), c) != nullptr; }
+// The body parts only a fresh build changes (the head and the body itself). The rest of kBody (eyes, teeth, lashes,
+// nails, colouring, make-up) are put on piece by piece like anything else: a nail job applied with Kerosene is one,
+// and a build never gives it back (it's not in the story record) (#116, 0.11.1).
+bool buildPart(uint32_t c) {
+    static const uint32_t built[] = {
+        kBaseTops, kBaseBottoms, 0xB094E700u, 0x6EDE472Eu, 0x05DCC7A8u, 0x121D2B2Bu,                  // basetops, basebottoms (alt, proxy)
+        kBodyUppers, kBodyLowers, 0xCFDFF07Du, 0x4B894C48u, 0x71D870ADu, 0xA684DF51u,               // bodyuppers, bodylowers (alt, proxy)
+        0xAC82AD6Bu, 0x20AAFA4Du, 0x5E03C64Bu,                                                      // fullbody (alt, proxy)
+        0x378AD10Cu, 0xC43CD230u, 0x61326BC9u,                                                      // heads (alt, proxy)
+    };
+    return std::find(std::begin(built), std::end(built), c) != std::end(built);
+}
 bool hair(uint32_t c) { return find(std::begin(kHair), std::end(kHair), c) != nullptr; }
 bool listable(uint32_t c) { return covering(c) || accessory(c) || find(std::begin(kHair), std::end(kHair), c) != nullptr; }
 bool hasBody(const std::vector<uint32_t>& categories) {

@@ -59,7 +59,7 @@ void hold(Ped p) {
 }
 
 std::string selName() {
-    if (!game::exists(g_sel)) return "none";
+    if (!game::exists(g_sel)) return i18n::tr("none");
     return models::prettyName(peds::nameOf(game::modelOf(g_sel)));
 }
 
@@ -87,7 +87,7 @@ void swapAppearance(int dir) {
         return util::notify("No other outfit variant of %s is known", peds::nameOf(key).c_str());
     Ped old = g_sel;
     std::string pretty = models::prettyName(name);
-    jobs::post(("Re-dressing as " + pretty).c_str(), [old, next, pretty] {
+    jobs::post(util::fmt("Re-dressing as %s", pretty.c_str()).c_str(), [old, next, pretty] {
         if (!game::exists(old)) return;
         Vector3 pos = game::coords(old);
         float h = game::heading(old);
@@ -124,8 +124,15 @@ void reloadScenarios() {
 
 int buildMenu() {
     loadScenarios();
+    // 0.11.0: the inspector's page is picking a ped (scan, next, aimed, marker) and who's picked; what to do with them is
+    // on Actions (freeze, clone, delete, bring, weapons, outfits), Tasks (flee, attack, scenarios...) and Clothing. The
+    // split pages keep their rows' remembered values under npc_inspector, and show who's picked too.
     int id = ui::create("NPC Inspector", "npc_inspector");
-    g_menuId = id;
+    const int actionsM = ui::create("Actions", "npc_actions");
+    const int tasksM = ui::create("Tasks", "npc_tasks");
+    ui::get(actionsM).rememberAs = "npc_inspector";
+    ui::get(tasksM).rememberAs = "npc_inspector";
+    g_menuId = tasksM;  // the Scenario list (reloadScenarios)
     std::vector<std::string> sets(game::kWeaponSetNames, game::kWeaponSetNames + game::kWeaponSetCount);
     std::vector<std::string> scen;
     for (auto& s : g_scenarios) scen.push_back(s.first);
@@ -248,7 +255,7 @@ int buildMenu() {
         .onEnter([] {
             if (!needSel()) return;
             game::giveWeaponSet(g_sel, g_weaponSet);
-            util::notify("Gave the %s set", game::kWeaponSetNames[g_weaponSet]);
+            util::notify("Gave the %s set", i18n::tr(game::kWeaponSetNames[g_weaponSet]).c_str());
         })
         .list("Play Scenario", &g_scenario, scen,
               "Pick one and press Enter (A): the selected ped plays it. From Kerosene\\scenarios.txt; add more there.")
@@ -280,7 +287,8 @@ void tick(double now) {
 void drawHud() {
     if (!g_marker || !game::exists(g_sel) || ui::hidden()) return;
     Vector3 head = game::coords(g_sel);
-    head.z += 1.25f + 0.06f * std::sin(float(util::now()) * 4.f);  // gentle bob
+    // gentle bob, stepped 10 times a second (0.11.1: moving every frame, it repainted the overlay every frame)
+    head.z += 1.25f + 0.06f * std::sin(float(std::floor(util::now() * 10.0) / 10.0) * 4.f);
     float sx, sy;
     if (!game::worldToScreen(head, &sx, &sy)) return;
     const uint32_t a = ui::accent(), b = ui::accent2();

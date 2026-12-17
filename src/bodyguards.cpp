@@ -719,7 +719,7 @@ void spawn(int n) {
             const uint64_t key = presetModel(preset, int(g_guards.size()), &name);
             if (!key) {
                 g_pending -= n - i - 1;
-                return util::notify("This game build rejects the %s models", kPresets[preset].label);
+                return util::notify("This game build rejects the %s models", i18n::tr(kPresets[preset].label).c_str());
             }
             engine::assets::loadModel(key, 6000);
             const Handle m = wd::player();
@@ -751,7 +751,7 @@ void spawn(int n) {
             ++made;
         }
         save();
-        if (made == 0 && police > 0) return util::notify("%s are police in this game: police can't be bodyguards", kPresets[preset].label);
+        if (made == 0 && police > 0) return util::notify("%s are police in this game: police can't be bodyguards", i18n::tr(kPresets[preset].label).c_str());
         if (made == 0) return util::notify("Couldn't spawn bodyguards (ViceHook.log)");
         util::notify(made == 1 ? "Bodyguard ready (%d with you)" : "%d bodyguards ready", made == 1 ? alive() : made);
     });

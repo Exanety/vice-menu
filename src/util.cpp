@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <map>
+#include <mutex>
 
 extern HMODULE g_module;  // main.cpp
 
@@ -39,7 +41,10 @@ void notify(const char* f, ...) {
     vsnprintf(buf, sizeof(buf), translated.c_str(), ap);
     va_end(ap);
     logLine((std::string("[Kerosene] ") + buf).c_str());
-    if (!ui::settings.cleanMode) ui::note(buf);
+    if (!ui::settings.cleanMode) {
+        ui::note(buf);
+        wine::noteToast();
+    }
 }
 
 void toast(const char* f, ...) {
@@ -51,6 +56,7 @@ void toast(const char* f, ...) {
     vsnprintf(buf, sizeof(buf), translated.c_str(), ap);
     va_end(ap);
     ui::note(buf);
+    wine::noteToast();
 }
 
 std::string upper(std::string s) {
@@ -193,7 +199,10 @@ std::wstring toWide(const std::string& s) {
     return out;
 }
 
+bool pendingText(const std::wstring& path, std::string* text);  // below: a writeFileSoon not on disk yet
+
 bool fileExists(const std::wstring& p) {
+    if (pendingText(p, nullptr)) return true;
     DWORD a = GetFileAttributesW(p.c_str());
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
@@ -221,39 +230,49 @@ std::wstring dataDir() {
     return dir;
 }
 
+// Lines of a file's text (a UTF-8 BOM dropped, \r\n or \n).
+void addLines(std::vector<std::string>& lines, std::string& cur, const char* buf, size_t n, bool first) {
+    size_t i = 0;
+    if (first && n >= 3 && (unsigned char)buf[0] == 0xEF && (unsigned char)buf[1] == 0xBB && (unsigned char)buf[2] == 0xBF)
+        i = 3;  // UTF-8 BOM
+    for (; i < n; ++i) {
+        if (buf[i] == '\n') {
+            if (!cur.empty() && cur.back() == '\r') cur.pop_back();
+            lines.push_back(cur);
+            cur.clear();
+        } else {
+            cur += buf[i];
+        }
+    }
+}
+
 std::vector<std::string> readLines(const std::wstring& path) {
     std::vector<std::string> lines;
-    FILE* f = _wfopen(path.c_str(), L"rb");
-    if (!f) return lines;
     std::string cur;
-    char buf[4096];
-    size_t n;
-    bool first = true;
-    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
-        size_t i = 0;
-        if (first && n >= 3 && (unsigned char)buf[0] == 0xEF && (unsigned char)buf[1] == 0xBB && (unsigned char)buf[2] == 0xBF)
-            i = 3;  // UTF-8 BOM
-        first = false;
-        for (; i < n; ++i) {
-            if (buf[i] == '\n') {
-                if (!cur.empty() && cur.back() == '\r') cur.pop_back();
-                lines.push_back(cur);
-                cur.clear();
-            } else {
-                cur += buf[i];
-            }
+    std::string pending;
+    if (pendingText(path, &pending)) {
+        addLines(lines, cur, pending.data(), pending.size(), true);
+    } else {
+        FILE* f = _wfopen(path.c_str(), L"rb");
+        if (!f) return lines;
+        char buf[4096];
+        size_t n;
+        bool first = true;
+        while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
+            addLines(lines, cur, buf, n, first);
+            first = false;
         }
+        fclose(f);
     }
     if (!cur.empty()) {
         if (cur.back() == '\r') cur.pop_back();
         lines.push_back(cur);
     }
-    fclose(f);
     return lines;
 }
 
-bool writeFile(const std::wstring& path, const std::string& text) {
-    // Write to a temp file and swap it in, so a crash mid-write never leaves a half file.
+// Write to a temp file and swap it in, so a crash mid-write never leaves a half file.
+bool writeNow(const std::wstring& path, const std::string& text) {
     std::wstring tmp = path + L".tmp";
     FILE* f = _wfopen(tmp.c_str(), L"wb");
     if (!f) return false;
@@ -261,6 +280,122 @@ bool writeFile(const std::wstring& path, const std::string& text) {
     ok = fclose(f) == 0 && ok;
     if (!ok) { DeleteFileW(tmp.c_str()); return false; }
     return MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+}
+
+// ---- Writes off the game thread (0.11.1) ------------------------------------------------------------------------------
+// settings.ini was written on the game's frame, twice per change (Remember Options' keys, then the menu's): a temp file
+// and a swap each, which antivirus software can make take several milliseconds (8-11 ms with perf_log, as a hitch).
+// writeFileSoon hands the text to a short-lived thread; the newest text per file wins, so a change written twice in a
+// row reaches the disk once. Until it's there, readLines and fileExists give the new text, so a module that loads the
+// file meanwhile builds on it. A writeFile of the same file (another module's) supersedes it. The thread holds its own
+// reference to Kerosene.asi, so an unload or hot reload waits for the write. Not in the simulator: there it's writeFile.
+struct Pending {
+    std::string text;
+    uint64_t gen;
+};
+std::mutex g_wLock;  // g_pending, g_wGen, g_wRunning
+std::map<std::wstring, Pending> g_pending;
+uint64_t g_wGen = 0;
+bool g_wRunning = false;
+std::mutex g_wDisk;  // one write to disk at a time
+
+std::map<std::wstring, double> g_held;  // under g_wLock: files whose writes are dropped until then (holdFiles)
+bool heldLocked(const std::wstring& path) {
+    if (g_held.empty()) return false;
+    auto it = g_held.find(path);
+    return it != g_held.end() && now() < it->second;
+}
+
+bool pendingText(const std::wstring& path, std::string* text) {
+    std::lock_guard<std::mutex> lock(g_wLock);
+    if (g_pending.empty()) return false;
+    auto it = g_pending.find(path);
+    if (it == g_pending.end()) return false;
+    if (text) *text = it->second.text;
+    return true;
+}
+
+// Writes `path` if `gen` is still the newest text for it, then drops it from g_pending.
+void writePending(const std::wstring& path, const std::string& text, uint64_t gen) {
+    std::lock_guard<std::mutex> disk(g_wDisk);
+    {
+        std::lock_guard<std::mutex> lock(g_wLock);
+        auto it = g_pending.find(path);
+        if (it == g_pending.end() || it->second.gen != gen) return;  // replaced meanwhile: the newer one is written next
+    }
+    if (!writeNow(path, text)) log("could not write %s", toUtf8(path).c_str());
+    std::lock_guard<std::mutex> lock(g_wLock);
+    auto it = g_pending.find(path);
+    if (it != g_pending.end() && it->second.gen == gen) g_pending.erase(it);
+}
+
+bool writeFile(const std::wstring& path, const std::string& text) {
+    {
+        std::lock_guard<std::mutex> lock(g_wLock);
+        g_pending.erase(path);  // this text is newer than one still waiting
+        if (heldLocked(path)) return true;  // Reset Kerosene moved it aside: dropped
+    }
+    std::lock_guard<std::mutex> disk(g_wDisk);
+    return writeNow(path, text);
+}
+
+#if defined(_WIN32)
+DWORD WINAPI writerMain(void* self) {
+    for (;;) {
+        std::wstring path;
+        std::string text;
+        uint64_t gen;
+        {
+            std::lock_guard<std::mutex> lock(g_wLock);
+            if (g_pending.empty()) {
+                g_wRunning = false;
+                break;
+            }
+            auto it = g_pending.begin();
+            path = it->first;
+            text = it->second.text;
+            gen = it->second.gen;
+        }
+        writePending(path, text, gen);
+    }
+    FreeLibraryAndExitThread(static_cast<HMODULE>(self), 0);
+    return 0;
+}
+#endif
+
+void writeFileSoon(const std::wstring& path, const std::string& text) {
+    uint64_t gen;
+    {
+        std::lock_guard<std::mutex> lock(g_wLock);
+        if (heldLocked(path)) return;  // Reset Kerosene moved it aside: dropped
+        gen = ++g_wGen;
+        g_pending[path] = {text, gen};
+#if defined(_WIN32)
+        if (g_wRunning) return;  // the running writer takes it
+        HMODULE self = nullptr;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&writerMain), &self)) {
+            if (HANDLE t = CreateThread(nullptr, 64 * 1024, writerMain, self, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr)) {
+                g_wRunning = true;
+                CloseHandle(t);
+                return;
+            }
+            FreeLibrary(self);
+        }
+#endif
+    }
+    writePending(path, text, gen);  // no thread (or the simulator): now
+}
+
+void holdFiles(const std::vector<std::wstring>& paths, double seconds) {
+    {
+        std::lock_guard<std::mutex> lock(g_wLock);
+        const double until = now() + seconds;
+        for (const std::wstring& p : paths) {
+            g_held[p] = until;
+            g_pending.erase(p);
+        }
+    }
+    std::lock_guard<std::mutex> disk(g_wDisk);  // a write of one of them already under way ends before this returns
 }
 
 double now() {
@@ -310,6 +445,13 @@ bool Ini::save(const std::wstring& path, const char* header) const {
     if (header) out += header;
     for (const auto& p : kv) out += p.first + "=" + p.second + "\n";
     return writeFile(path, out);
+}
+
+void Ini::saveSoon(const std::wstring& path, const char* header) const {
+    std::string out;
+    if (header) out += header;
+    for (const auto& p : kv) out += p.first + "=" + p.second + "\n";
+    writeFileSoon(path, out);
 }
 
 std::string Ini::get(const std::string& k, const std::string& def) const {

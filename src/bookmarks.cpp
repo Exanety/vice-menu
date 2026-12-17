@@ -63,7 +63,7 @@ void waypoint() {
     teleport::Request r;
     r.to = MAP::_GET_WAYPOINT_COORDS();
     r.mode = teleport::Mode::Ground;
-    r.label = "the waypoint";
+    r.label = i18n::tr("the waypoint");
     teleport::go(r);
 }
 
@@ -88,6 +88,19 @@ void rememberSpot() {
 
 void undo() { undoTeleport(); }
 
+// Teleport to Waypoint and Undo Last Teleport on their hotkeys (0.11.0, akarakalp's #92; no key until you pick one).
+void tickHotkeys() {
+    if (ui::textInputActive() || ui::capturingKey()) return;
+    if (ui::hotkeyPressed(ui::Hotkey::Waypoint)) waypoint();
+    else if (ui::hotkeyPressed(ui::Hotkey::UndoTeleport)) undo();
+}
+
+std::vector<locations::Place> list() {
+    std::vector<locations::Place> out;
+    for (const Mark& m : g_marks) out.push_back({m.name, m.pos});
+    return out;
+}
+
 void forgetLastSpot() {
     if (!g_undo.empty()) g_undo.pop_back();
 }
@@ -109,7 +122,7 @@ void load() {
 }
 
 int buildMenu() {
-    g_listMenu = ui::create("Saved Locations", "saved_locations");
+    g_listMenu = ui::create("Teleport & Bookmarks", "bookmarks");
     g_markMenu = ui::create("Bookmark", "bookmark");
 
     ui::get(g_listMenu).rebuild = [](ui::Menu& m) {
@@ -136,7 +149,7 @@ int buildMenu() {
         .action("Teleport to Waypoint", "Puts you on the ground at the waypoint (or on the water) once it has loaded.", [] { waypoint(); })
         .action("Undo Last Teleport", "Go back to where you were before your last teleport (waypoint, bookmark, coordinates, "
             "Go to Them, Move Player to Camera, teleport gun). Press again to keep going back, up to 10 jumps.", [] { undoTeleport(); }).val([] {
-                if (g_undo.empty()) return std::string("none");
+                if (g_undo.empty()) return i18n::tr("none");
                 const float d = game::dist(game::coords(game::mover()), g_undo.back().pos);
                 return d < 1000.f ? util::fmt("%.0f m back", d) : util::fmt("%.1f km back", d / 1000.f);
             })
@@ -160,7 +173,10 @@ int buildMenu() {
                 Vector3 p = game::coords(game::mover());
                 return util::fmt("%.1f  %.1f  %.1f", p.x, p.y, p.z);
             });
-        if (!g_marks.empty()) m.section("Your Bookmarks");
+        m.section("Your Bookmarks");
+        if (g_marks.empty())
+            m.info("No saved locations yet", "Save Current Location above keeps where you stand; Save Camera Location where the "
+                   "freecam is.");
         Vector3 here = game::coords(game::mover());
         for (size_t i = 0; i < g_marks.size(); ++i) {
             int idx = int(i);

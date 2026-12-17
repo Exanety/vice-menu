@@ -6,6 +6,7 @@
 #include "builds/builds.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace engine {
 namespace {
@@ -79,12 +80,27 @@ void clock(int* h, int* m) {
     *m = CLOCK::GET_CLOCK_MINUTES();
 }
 bool playerAiming() { return PLAYER::IS_PLAYER_FREE_AIMING(game::player()) != FALSE; }
+H storyCharacter() { return Hd(game::basePed()); }
+Probe probe(Vec3 from, Vec3 to, H ignore, Vec3* hitAt, H* hitEntity) {
+    // The pair weapons.cpp's gun modes use (tested in game): everything (-1), the ignored entity, options 7.
+    const int h = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(toVector3(from), toVector3(to), -1, E(ignore), 7);
+    alignas(16) uint64_t hit[2] = {}, end[2] = {}, normal[2] = {}, ent[2] = {};
+    const uint32_t st = vh::invoke<uint32_t>(0xAEF704E212175383ull, h, hit, end, normal, ent, FALSE);  // GET_SHAPE_TEST_RESULT
+    if (st != 2) return Probe::Unknown;
+    if (!(hit[0] & 0xFF)) return Probe::Clear;
+    Vector3 at;
+    std::memcpy(&at, end, sizeof(at));
+    if (hitAt) *hitAt = toVec3(at);
+    if (hitEntity) *hitEntity = H{ent[0], ent[1]};
+    return Probe::Hit;
+}
 }  // namespace world
 
 // ---- screen ----------------------------------------------------------------------------------
 namespace screen {
 bool project(Vec3 w, float* x, float* y) { return game::worldToScreen(toVector3(w), x, y); }
 Vec3 cameraPosition() { return toVec3(CAM::GET_FINAL_RENDERED_CAM_COORD()); }
+Vec3 gameplayCameraPosition() { return toVec3(CAM::GET_GAMEPLAY_CAM_COORD()); }
 float cameraYaw() {
     const Vector3 r = CAM::GET_FINAL_RENDERED_CAM_ROT(2);
     return game::rotIsDegrees() ? r.z * 0.01745329252f : r.z;  // the units game.cpp learns in game
@@ -115,6 +131,10 @@ int maxHealth(H e) { return ENTITY::GET_ENTITY_MAX_HEALTH(E(e), FALSE); }
 void setHealth(H e, int v) {
     ENTITY::SET_ENTITY_MAX_HEALTH(E(e), v);
     ENTITY::SET_ENTITY_HEALTH(E(e), v, Entity{}, FALSE, FALSE);
+}
+void setHealthBy(H e, int v, H source) { ENTITY::SET_ENTITY_HEALTH(E(e), v, E(source), FALSE, FALSE); }
+void push(H e, Vec3 f) {
+    ENTITY::APPLY_FORCE_TO_ENTITY(E(e), 1, toVector3(f), game::vec(0, 0, 0), 0, FALSE, TRUE, TRUE, FALSE, TRUE);
 }
 void setInvincible(H e, bool on) {
     ENTITY::SET_ENTITY_INVINCIBLE(E(e), on ? TRUE : FALSE);
@@ -224,6 +244,31 @@ void setGroupTeleport(H p, H g, bool allowed) { PED::SET_PED_CAN_TELEPORT_TO_GRO
 }  // namespace ped
 
 // ---- vehicle ---------------------------------------------------------------------------------
+// ---- weapon ----------------------------------------------------------------------------------
+namespace weapon {
+uint32_t held(H p) {
+    alignas(16) uint64_t out[2] = {};
+    vh::invoke<uint64_t>(0x465FE2ABC5781BB4ull, E(p), out, 0, FALSE);  // GET_CURRENT_PED_WEAPON(ped, Hash*, int, bool)
+    return uint32_t(out[0]);
+}
+bool isGun(uint32_t w) {
+    if (!w || w == 0x5595784Fu) return false;  // nothing, or unarmed
+    static std::vector<std::pair<uint32_t, bool>> known;  // a weapon's group never changes: asked once per weapon
+    for (const auto& k : known)
+        if (k.first == w) return k.second;
+    const uint32_t g = WEAPON::GET_WEAPONTYPE_GROUP(w);
+    bool gun = true;
+    for (const char* no : {"GROUP_UNARMED", "GROUP_MELEE", "GROUP_THROWN", "GROUP_PETROLCAN", "GROUP_FIREEXTINGUISHER", "GROUP_PARACHUTE"})
+        if (g == util::joaat(no)) gun = false;
+    if (known.size() < 256) known.push_back({w, gun});
+    return gun;
+}
+void fireBullet(Vec3 from, Vec3 to, int damage, uint32_t w, H owner) {
+    // As selebate's #29 tested it in game: a perfectly accurate, audible bullet of that weapon.
+    MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS(toVector3(from), toVector3(to), damage, TRUE, w, E(owner), TRUE, 300.f, FALSE);
+}
+}  // namespace weapon
+
 namespace vehicle {
 bool seatFree(H v, int seat) { return VEHICLE::IS_VEHICLE_SEAT_FREE(E(v), seat) != FALSE; }
 H pedInSeat(H v, int seat) { return Hd(VEHICLE::GET_PED_IN_VEHICLE_SEAT(E(v), seat)); }

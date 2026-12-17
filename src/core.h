@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <map>
 #include <string_view>
 #include <string>
 #include <utility>
@@ -72,6 +73,13 @@ std::wstring moduleDir();                      // folder of Kerosene.asi (the mo
 std::wstring dataDir();                        // <mods>\Kerosene\  (created on first use)
 std::vector<std::string> readLines(const std::wstring& path);
 bool writeFile(const std::wstring& path, const std::string& text);
+// The same, by a short-lived thread (0.11.1): the game's frame doesn't wait for the disk (or antivirus). Until it is
+// on disk, readLines and fileExists already see the new text, and a writeFile of the same file replaces it.
+void writeFileSoon(const std::wstring& path, const std::string& text);
+// Reset Kerosene (0.12.0, #101): writes to these files are dropped for `seconds` (a text still waiting for the disk too,
+// and one being written is finished first), so a module saving its options meanwhile can't put back a file that was just
+// moved aside. Other files are written as usual.
+void holdFiles(const std::vector<std::wstring>& paths, double seconds);
 double now();                                  // seconds, high resolution
 const std::string& gameSessionId();            // this run of the game (start time and process id): the same across hot reloads
 // Every pad, merged, in XINPUT_GAMEPAD's layout: buttons (XINPUT_GAMEPAD_* bits), triggers 0..255, sticks with up
@@ -86,6 +94,7 @@ struct Ini {
     std::vector<std::pair<std::string, std::string>> kv;
     bool load(const std::wstring& path);
     bool save(const std::wstring& path, const char* header) const;
+    void saveSoon(const std::wstring& path, const char* header) const;  // by writeFileSoon
     std::string get(const std::string& k, const std::string& def = "") const;
     float getf(const std::string& k, float def) const;
     int geti(const std::string& k, int def) const;
@@ -94,6 +103,22 @@ struct Ini {
     void seti(const std::string& k, int v);
 };
 }  // namespace util
+
+// perf_log=1's timings (main.cpp): a part of a step timed on its own (name: a string literal), among the frame's steps.
+namespace perflog {
+bool on();
+void add(const char* name, double ms);
+}  // namespace perflog
+
+// Linux: Wine, Proton and Gamescope (wine.cpp, 0.12.1). Nothing in it does anything on Windows.
+namespace wine {
+bool detected();                    // running under Wine or Proton (ntdll's wine_get_version)
+bool gamescope();                   // ... inside Gamescope (Steam Deck's game mode, a gamescope session)
+void startup();                     // once, after "ready": the Linux log line, Gamescope's UseTakeFocus, the Wayland tip
+void frame(double now, bool drew);  // every frame: under Gamescope, the overlay's last picture cleared (#38)
+void noteToast();                   // a notification was shown (util::notify, util::toast)
+std::string scripts(std::string s); // under Wine: update.bat and install.bat named update.sh and install.sh
+}  // namespace wine
 
 // Controllers Kerosene reads itself, and keeping the menu's buttons from the game (pads.cpp).
 namespace pads {
@@ -104,6 +129,11 @@ bool readHid(util::Pad* io, int* family);
 int connectedFamily();  // 1 a PlayStation pad is connected, else 2 a Switch Pro, else 0
 void padSeen();         // some pad was read (the GameInput filter waits for one)
 void keepFromGame();    // this frame: the game's GameInput reading leaves out the d-pad, A and B (lapses after 0.4 s)
+// 0.12.0, this frame (Spooner Mode, the Detached Freecam, Ghost Observer, Noclip): the game gets no pad buttons, no
+// triggers and no left stick, and with rightStick no right stick either, so a frozen character doesn't walk on the spot;
+// Kerosene still reads them all (util::padState). Lapses 0.4 s after the last frame it's asked for.
+void keepCameraPad(bool rightStick);
+bool cameraPadKept();   // keepCameraPad reaches the game's pad reading (its stub is in): else the game still turns its camera
 // Kerosene's one way to keep input from the game, every frame it's needed (it lapses 0.4 s after the last): ViceHook's
 // blockGameInput flags (VH_BLOCK_KEYBOARD every key, VH_BLOCK_PAD_NAV the pad's d-pad, A and B) plus kBlockMenuKeys:
 // only the keys the open menu uses (arrows, numpad 0 2 4 5 6 8, Enter, Backspace, the menu key), so WASD still walks
@@ -112,6 +142,10 @@ void keepFromGame();    // this frame: the game's GameInput reading leaves out t
 constexpr uint32_t kBlockMenuKeys = 0x100;
 constexpr uint32_t kBlockMouse = 0x200;  // the mouse (its buttons, and its movement in raw input): the menu has the cursor
 void block(uint32_t what);
+// This frame: the game doesn't get this one key (Key Bindings' Keep From Game, 0.11.0; lapses 0.4 s after the last
+// call). Only where the layer has a keyboard filter (the one kBlockMenuKeys uses): false where it hasn't, and nothing
+// is kept.
+bool blockKey(int vk);
 void tick();            // script thread, every frame: the reader's log lines, the GameInput filter
 void shutdown();        // DllMain detach
 }  // namespace pads
@@ -138,8 +172,12 @@ namespace i18n {
 bool load();
 bool setLanguage(const std::string& language);
 const std::string& language();
-std::vector<std::string> languages();
+std::vector<std::string> languages();             // the Language list: each language's own name
+int languageIndex(std::string_view code);         // its place in languages(); 0 (English) for an unknown code
+const char* languageCode(int index);              // "en-US", "zh-CN", "fr-FR"... (English for a bad index)
 std::string tr(std::string_view source);
+std::string heading(std::string_view source);     // tr(), in capitals the selected language's way (a page title)
+const char* plural(long long n);                  // "s" for an English plural of n, "" in other languages
 std::string name(const char* domain, std::string_view id, std::string_view fallback);
 std::string nameHash(const char* domain, uint32_t id, std::string_view fallback);
 }  // namespace i18n
@@ -165,6 +203,7 @@ struct Model {
     uint64_t key = 0;
     int8_t state = 0;  // 0 unchecked, 1 the game accepts it, -1 rejected
     std::string setup;  // vehicles: 4th column, the version to apply (vpresets::encode: preset=, items=, kind=)
+    std::string title;  // vehicles: the game's English name (4th column "title=", 0.11.1), shown when no translation has one
 };
 struct Category {
     std::string name;
@@ -183,6 +222,9 @@ std::string prettyName(const std::string& name);  // "sandking_4dr" -> "Sandking
 // How well a model fits what's typed: 0 the whole name, 1 its start, 2 a word's start, 3 anywhere in it (spaces don't
 // matter: "comet r" is cometretro); -1 not at all. shown: the name the menu gives it.
 int fit(const std::string& typed, const std::string& shown, const std::string& model);
+// A vehicle's name on screen (0.11.1): the language's name for it, else the game's English name (title=), else prettyName.
+std::string vehicleName(const Model& m);
+std::string vehicleName(uint64_t key);  // the model with this key, or "" when it isn't in the list
 }  // namespace models
 
 // ============================================================================================
@@ -214,8 +256,16 @@ struct Item {
     std::string rightHint;               // what it does, for the footer ("Save Here")
     bool wrap = true;                    // List: past the last option back to the first (noWrap(): stops at the ends)
     std::function<void()> enter;         // List: on select (Enter / A), as opposed to fn after each change (Gamen0ut, #55)
+    std::string key;                     // the row's name in settings.ini (Remember Options): its English label (saveAs())
+    bool remember = true;                // Remember Options keeps this row's value between sessions (noSave(): it doesn't)
+    bool quiet = false;                  // Remember Options sets the value back without running fn (quietRestore())
+    bool rawOpts = false;                // a List's options are shown as written, not translated (keyNames(): key names)
+    const char* newIn = nullptr;         // NEW tag (markNew()): shown while Kerosene is this version, until you've seen it
+    const char* rememberAs = nullptr;    // Remember Options keeps it under this page's name (rememberUnder(): a row moved off it)
     std::string icon;                    // VICE: Kerosene\icons\<icon>.png drawn before the label
     std::vector<bool*> bs;               // Multi: each option's switch (opts are the names)
+    std::vector<std::string> optKey;     // Multi / Acts: each option's English name (Remember Options, Key Bindings)
+    std::vector<char> optSave;           // Multi: Remember Options keeps this option
     std::vector<std::string> optDesc;    // Multi: each option's description, shown while it's highlighted
     std::vector<std::function<void()>> acts;  // Acts: what each option runs. Multi: run after that option's switch changed (may be empty)
     std::vector<char> optExp;            // Multi / Acts: this option is experimental
@@ -235,6 +285,10 @@ struct Menu {
     std::string filter;                  // search text for long lists
     std::vector<int> tabList;            // VICE: when set, the Q / E tabs of this section are these pages (not every link on it)
     std::string tabName;                 // VICE: the label of this page's own (first) tab, when not its title
+    bool remember = true;                // false: no row of this page is remembered (pages that save their own values)
+    const char* newIn = nullptr;         // the page itself is new in this version: its links show NEW until it's opened
+    std::string rememberAs;              // Remember Options keeps its rows under this page's name (a page split out of
+                                         // another, 0.11.0's reorganized menu: the values saved before still come back)
 
     Menu& action(std::string label, std::string desc, std::function<void()> fn);
     Menu& toggle(std::string label, bool* v, std::string desc, std::function<void()> onChange = {});
@@ -247,7 +301,7 @@ struct Menu {
     // A number on the last item's line (a toggle): its slider is drawn left of the switch.
     Menu& with(int* v, int mn, int mx, int step, const char* fmt, std::function<void()> onChange = {});
     Menu& with(float* v, float mn, float mx, float step, const char* fmt, std::function<void()> onChange = {});
-    struct Opt { std::string label; bool* b; std::string desc; std::function<void()> fn = {}; bool exp = false; };
+    struct Opt { std::string label; bool* b; std::string desc; std::function<void()> fn = {}; bool exp = false; bool save = true; };
     // Several on / off options in one row: Enter (A) opens a dropdown with a tick box for each, and All.
     Menu& multi(std::string label, std::vector<Opt> opts, std::string desc, std::function<void()> onChange = {});
     struct Act { std::string label, desc; std::function<void()> fn; bool exp = false; };
@@ -268,6 +322,12 @@ struct Menu {
     Menu& right(std::function<void()> fn, std::string hint = "Action");  // a second action for the last item, on Right
     Menu& noWrap();                              // the last item (a list) stops at its first and last option
     Menu& onEnter(std::function<void()> fn);     // the last item (a list): run fn on select, not on each change
+    Menu& noSave();                              // the last item isn't remembered between sessions (Remember Options)
+    Menu& quietRestore();                        // the last item comes back without its change code running (Remember Options)
+    Menu& keyNames();                            // the last List's options are key names: shown as on the key ("None" translated)
+    Menu& saveAs(std::string key);               // the last item's name in settings.ini, when its label is built or translated
+    Menu& markNew(const char* version);          // the last item is new in `version` ("0.11.0"): a NEW tag until it's seen
+    Menu& rememberUnder(const char* page);       // the last item is remembered under that page's name (it moved off it)
 };
 
 int create(const char* title, const char* image = nullptr);
@@ -278,6 +338,13 @@ void open();
 void close();
 bool isOpen();
 void refresh();  // re-run the current menu's rebuild()
+int menuCount();          // every page created so far (ids 0 .. menuCount() - 1)
+// NEW tags (0.11.0): what you've seen, kept in settings.ini as "<version>:<ids>" (a new version starts with none seen).
+std::string seenNewList();
+void setSeenNewList(const std::string& list);
+void markAllNewSeen();
+int unseenNewCount();     // rows and pages of this version not seen yet (pages built so far)
+void rebuildMenu(int id); // run a dynamic page's rebuild() now, so its rows exist (remember.cpp restores into them)
 int currentMenu();
 // Live results under the typing box: asked for again after every key. Up / Down picks a row, Enter runs it.
 struct Suggestion { std::string label, detail; std::function<void()> run; };
@@ -297,6 +364,13 @@ int favourites();      // VICE: the Favourites page (F pins the selected row)
 void onKeyboard(DWORD key, WORD repeats, BYTE scan, BOOL ext, BOOL alt, BOOL wasDown, BOOL isUp);
 bool keyDown(int vk);
 bool keyPressed(int vk);  // went down this frame
+// Modifiers (Key Bindings' combinations, 0.11.0): held when a key was last pressed, held now, held with the key a
+// capture got.
+constexpr int kModCtrl = 1, kModAlt = 2, kModShift = 4;
+int keyMods(int vk);
+int modsNow();
+int capturedMods();
+std::string modsName(int mods);  // "Ctrl+Alt+"; "" for none
 
 void tick(double now, float dt);  // input, navigation, menu drawing
 void note(const std::string& text);  // a VICE notification card (util::notify / toast call this)
@@ -312,15 +386,26 @@ float PX(float px);
 float PY(float py);
 float winAspect();  // width / height
 void rect(float x, float y, float w, float h, uint32_t rgba);
+bool takeDrew();  // whether rect or text drew anything since the last call (wine::frame)
 void text(const std::string& s, float x, float cy, float size, uint32_t rgba, int align);
 uint32_t accent();
 uint32_t accent2();
+// 0.12.0: panels drawn like the menu, in the theme in effect (the Spooner's object browser).
+struct PanelLook {
+    uint32_t titleBar, crumbBar, panel, stripe, descBg, footerBg, track, text, textSel, textDim, textMuted, sel, shadow;
+    float titleH, crumbH, rowH, padX, footerRowH, textTitle, textRow, textDesc, textSmall, textFooter;
+};
+const PanelLook& panelLook();
+float textWidth(const std::string& s, float size);                 // as wide as the overlay's font draws it
+std::string fitText(const std::string& s, float maxW, float size);  // cut with "..." to fit
+void panelHGrad(float x, float y, float w, float h, uint32_t l, uint32_t r);
+void panelVGrad(float x, float y, float w, float h, uint32_t top, uint32_t bot);
 
 struct Settings {
     float x = 97.f / 1920.f, y = 44.2f / 1080.f, width = 451.f / 1920.f;  // the design demo at 1080p
     int accent = 0;             // VICE: Neon Pink on AMOLED black
     bool showLogo = true;
-    bool snow = true;           // Christmas (and themes with snow=1): falling snow in the banner
+    bool snow = false;          // Christmas (and themes with snow=1): falling snow in the banner (0.11.1: off by default)
     float textNudge = 0.0f;
     bool experimental = true;   // allow features built on unverified natives
     bool cleanMode = false;     // clean recording: hide all Kerosene drawing and notifications
@@ -328,11 +413,13 @@ struct Settings {
     bool keybindsList = true;   // VICE: the hotkeys and their state, on screen
     bool pricedown = true;      // page titles in Pricedown (Kerosene\pricedown letter images)
     std::string language = "en-US";  // locale file selected for the next plugin reload
-    int keys[5] = {0, 0, 0, 0, 0}; // hotkeys by ui::Hotkey; 0: automatic (see hotkey())
+    bool newTags = true;        // NEW tags on what's new in this version (0.11.0)
+    int keys[16] = {};             // hotkeys by ui::Hotkey; 0: automatic (see hotkey()). Room to spare: Hotkey::Count is checked against it
+    int pads[16] = {};             // their pad combos (two buttons, padCombo()); 0: none (the menu's: automatic)
 };
 extern Settings settings;
 
-// Hotkeys, set in Menu Settings > Hotkeys or settings.ini (menu_key, clean_key, ghost_key, noclip_key, first_person_key: a key
+// Hotkeys, set in Settings > Hotkeys or settings.ini (menu_key, clean_key, ghost_key, noclip_key, first_person_key: a key
 // name such as F6, or auto). Automatic: F7 / F8 / F9 / F11 / F5, but F6 / F10 / F9 / F11 / F5 under darner, which uses F1-F3,
 // F7 and F8 itself, and F5 / F8 / F4 / F11 / F12 under larp, which uses F6, F7, F9 and F10 (GIMZZY's build F2 too). A key
 // the emulator uses can't be a hotkey; an automatic key that one you picked has moves to a spare one.
@@ -340,22 +427,71 @@ extern Settings settings;
 // its automatic keys are F4 / F3 / F2 / F11 / F12.
 // MiniXS (MiniXS.exe, a fork of larp with its mods in %LOCALAPPDATA%\larp\mods) runs as larp, with larp's keys; it
 // also uses F1 (its menu, with F10) and F3 (its performance panel), so those can't be hotkeys there either.
-enum class Hotkey : uint8_t { Menu, CleanMode, Ghost, Noclip, FirstPerson, Count };
+// Waypoint, UndoTeleport, AutoDrive: 0.11.0 (akarakalp's #92, #94), no automatic key. VehicleJump: 0.11.0 (Gamen0ut's
+// #72), no automatic key either (#72's F3 under larp is larp's clean recording key since 0.10.2). RestoreCharacter:
+// 0.11.0 (issue #41), Model Changer > Restore Original Character, no automatic key.
+// ReloadPlugins (0.11.0): ViceHook's plugin reload. Its key is ViceHook's own (Insert unless changed; kept in ViceHook.ini
+// beside ViceHook.dll, which a ViceHook from 0.11.0 on lets Kerosene change: OptiScaler's overlay is on Insert too), its
+// pad combo Kerosene's (settings.ini reload_plugins_pad).
+enum class Hotkey : uint8_t { Menu, CleanMode, Ghost, Noclip, FirstPerson, Waypoint, UndoTeleport, AutoDrive, VehicleJump,
+                              RestoreCharacter, Spooner, ReloadPlugins, Count };
 int hotkey(Hotkey h);                       // the key in effect
 int autoHotkey(Hotkey h);                   // the automatic key on this emulator
 const char* hotkeyLabel(Hotkey h);          // "Open / Close Menu"
 const char* hotkeyIniKey(Hotkey h);         // "menu_key"
 std::string keyName(int vk);                // "F6", "Page Up"; "" for a key that can't be a hotkey
 int keyFromName(const std::string& name);   // keyName's inverse (case ignored; also 0x75); 0 if unknown
-bool reservedKey(int vk, std::string* who); // used by the emulator: who says by what; can't be a hotkey
+bool reservedKey(int vk, std::string* who); // used by the emulator or ViceHook: who says by what; can't be a hotkey
+// ViceHook's own keys (0.11.0, ViceHook 0.3.3's getHookKey / setHookKey; VH_KEY_CONSOLE 0, VH_KEY_RELOAD 1): the key in
+// effect (` and Insert with an older ViceHook, which can't change them), 0 for none.
+int vhKey(int which);
+bool vhKeysChangeable();                    // this ViceHook.dll can change them (and reload on request)
+bool vhSetKey(int which, int vk);           // false: this ViceHook can't, or refused it
+bool vhReload();                            // ViceHook reloads every plugin after this frame (Kerosene too); false: can't
+bool vhReloadable();                        // this ViceHook.dll can reload plugins on request (Reset Kerosene)
 enum class Layer : uint8_t { Victory, Darner, Larp, Vodka };
 Layer layer();                              // the layer the game runs in, by its program's name
 bool underDarner();                         // the game runs in darner (not VIctory)
 bool underMiniXS();                         // the game runs in MiniXS (layer() is Larp then)
 const char* layerName();                    // "VIctory", "darner", "larp (CNF)", "MiniXS (larp)", "Vodka"
-// The next key pressed goes to `done` (0: Esc, cancelled), not to the menu. Runs on the UI fiber.
+// The next key pressed goes to `done` (0: Esc, cancelled), not to the menu. Runs on the UI fiber. Two pad buttons held
+// together go to it too, as kPadCaptured | their bits (B alone, pressed and let go, cancels).
 void captureKey(std::function<void(int)> done);
 bool capturingKey();
+// A key capture's answer (0.11.0): Esc gives kCaptureClear (no key: a hotkey goes back to automatic, or to none where it
+// has no automatic key); Backspace, - or B alone gives 0 (cancelled, nothing changes). Esc never reaches the game (no
+// pause menu): every key is kept from it while a key is being picked, and Esc until it's let go.
+constexpr int kCaptureClear = 0x20000;
+// Key Bindings (keybinds.cpp, 0.11.0, from Gamen0ut's #109). captureAnyKey: as captureKey, but any key bindKeyName names
+// (every hotkey key, Space, Tab, Insert, W A S D, numpad 1 3 7 too), with the modifiers held (capturedMods()).
+// pickRow: the next Enter / A on a row (a link goes into its page as usual) gives its page and index to `done` instead
+// of running it; closing the menu cancels. runRow: runs a row from outside the menu as the menu would (action, switch,
+// list: its next option, number: its next step, link: the menu opens on its page); false for a row that can't be run.
+void captureAnyKey(std::function<void(int)> done);
+std::string bindKeyName(int vk);              // "E", "Space", "F6"; "" for a key a binding can't use
+int bindKeyFromName(const std::string& name); // bindKeyName's inverse (also 0x45); 0 if unknown
+void pickRow(std::function<void(int, int)> done);
+int pickedOption();               // the option picked, when that row is a dropdown (else -1)
+bool pickingRow();
+void cancelPick();
+bool runnable(const Item& it);
+bool runRow(int menu, int index, int opt = -1);  // opt: a dropdown row's option
+std::string pageName(int id);                 // a page's name for settings.ini: its image name, else its title
+// Pad combos (0.11.0): a hotkey on a pad is two buttons held together (one held, the other pressed), as the menu's
+// RB + d-pad left: every single button already does something in the game. Buttons are XInput's bits, from every pad
+// Kerosene reads (util::padState: XInput, the layer's SDL through ViceHook, and PlayStation / Switch pads from HID),
+// plus LT 0x0400 and RT 0x0800 (unused by XInput).
+constexpr int kPadCaptured = 0x10000;
+constexpr int kPadLT = 0x0400, kPadRT = 0x0800;
+int padCombo(Hotkey h);                       // the combo in effect: the one you picked; the menu's is RB + d-pad left until then; 0 none
+std::string padComboName(int combo, bool forIni = false);
+std::string padButtonName(int bit);           // 0.12.0: one button (XInput bit, kPadLT / kPadRT) in the labels of the pad in use  // "RB + Left" in the labels of the pad in use; "RB+Left" for settings.ini
+int padComboFromName(const std::string& s);  // padComboName's inverse (settings.ini names); 0 unless two known buttons
+bool reservedPad(int combo, std::string* who);  // a combo another mod uses (ViceMenu: RB + d-pad right)
+bool padComboHeld(int combo);                 // both buttons down now
+bool padComboPressed(int combo);              // ... and the second went down this frame (not while typing or picking a key)
+bool hotkeyPressed(Hotkey h);                 // its key or its pad combo went down this frame (not while typing or picking a key)
+bool captureLonePad();                        // picking a key: a single pad button was pressed and let go (hold it, press another)
 // Themes: the built-in ones (kAccentNames, by settings.accent 0..kAccentCount-1), then every
 // Kerosene\themes\*.ini file, in name order. settings.accent indexes this combined list.
 std::vector<std::string> themeNames();
@@ -384,10 +520,25 @@ void labTrace(bool on);  // lab bg trace on|off: what each guard does in a fight
 namespace peds {
 std::string nameOf(uint64_t key);  // model name if it's in the lists, else "0x..."
 }  // namespace peds
+// Weapons > Aim Assist (aimassist.cpp, 0.12.1, from selebate's pull request #29): shots go to the person nearest the
+// crosshair inside a circle around it (silent aim), with target filters and a line-of-sight check.
+namespace aimassist {
+int buildMenu();   // linked from Weapons
+void tick(double now);
+void draw();
+void off();        // Turn Everything Off, Unload, Reset Kerosene: Mode back to Off
+void testSet(int mode, int part, int filter, int fov, int maxDist, int damage, bool los);  // the simulator
+uint64_t testLocked();   // the locked ped's reference (first half), 0 for none
+int testInFlight();
+}  // namespace aimassist
+// Whether these hook-side features have the camera or the player now (their whole API is in kerosene.h).
+namespace freecam { bool active(); }
+namespace noclip { bool active(); }
+namespace spooner { bool active(); }
 // Speedometer: the speed of the vehicle you're in, on screen (speedometer.cpp).
 namespace speedometer {
 void load();       // settings.ini: speedo_on, speedo_units, speedo_pos
-int buildMenu();   // linked from Vehicle Options
+int buildMenu();   // linked from Vehicle
 void tick(double now);
 void draw();
 bool enabled();

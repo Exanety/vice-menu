@@ -157,7 +157,8 @@ int buildMenu() {
                              "screen too. Irredeemable, the profile the game never takes back, is set the same way, and picking "
                              "another profile takes it away again.").c_str(), w))
                 .noWrap()
-                .onEnter([who] { applyProfile(who, g[who].pick); });
+                .onEnter([who] { applyProfile(who, g[who].pick); })
+                .noSave();  // the game's own progress: never set back at a start (Remember Options)
             if (!ok) m.na();
             m.toggle(util::fmt(i18n::tr("%s's Score").c_str(), w), &g[who].lock,
                      util::fmt(i18n::tr("The exact score behind the profile (lower is worse: -100 is the far end of Psycho). The switch locks %s's "
@@ -169,9 +170,17 @@ int buildMenu() {
                          g[who].lockCondition = condition(who);
                          util::notify("%s's profile locked on %s", whoName(who).c_str(), nameOf(pickOf(who)).c_str());
                      })
-                .with(&g[who].score, kMinScore, kMaxScore, 1.f, "%.0f", [who] { applyScore(who); });
+                .with(&g[who].score, kMinScore, kMaxScore, 1.f, "%.0f", [who] { applyScore(who); }).noSave();
             if (!ok) m.na();
         }
+        m.section("Karma");
+        m.list("Karma Changes", memtricks::karmaMode(), {"As Usual", "Never", "Only Up", "Inverted"},
+               "How what you do moves the score: as usual, not at all, only up (a crime raises it as much as it would have "
+               "lowered it), or inverted (good deeds lower it, crimes raise it). The game's notice shows the change as it really "
+               "happened. Changes the game's code while it isn't As Usual (game build 1.0.2.1 only).",
+               [] { memtricks::karmaChanged(); })
+            .noSave().exp().markNew("0.12.1");
+        if (!memtricks::karmaSupported()) m.na();
     };
     return id;
 }

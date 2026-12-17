@@ -7,8 +7,15 @@ rem You need Visual Studio 2022 or newer (Community is free) or the Build Tools,
 rem "Desktop development with C++" workload. The ViceHook SDK ships in sdk\vicehook, so nothing
 rem else has to be downloaded. To build against a different ViceHook SDK, set VICEHOOK_SDK to the
 rem folder that contains inc\natives.h (and optionally ViceHook.lib).
+rem
+rem   build.bat lab   a developer build with the lab in it (src\lab.cpp: lab.run commands, screenshots, key presses).
+rem                   Never ship it: release.bat always builds without the lab and refuses a Kerosene.asi that has it.
+rem                   build_lab.cmd does the same with a double-click. Only this argument turns it on, never a variable.
 setlocal EnableExtensions
 cd /d "%~dp0"
+
+set "LAB_FLAG="
+if /i "%~1"=="lab" set "LAB_FLAG=/DKEROSENE_LAB"
 
 rem A double-clicked .bat is launched with cmd /c, which closes the window the moment we exit.
 echo %CMDCMDLINE% | findstr /I /C:"/c " >nul && set "PAUSE_AT_END=1"
@@ -77,15 +84,35 @@ set "VHLIBDIR=%~dp0build"
 :have_lib
 
 rem ---- 3. Kerosene.asi -------------------------------------------------------------------------
-echo Building Kerosene.asi...
-cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"%VICEHOOK_SDK%\inc" /Isrc /Fobuild\ src\*.cpp /link /LIBPATH:"%VHLIBDIR%" ViceHook.lib user32.lib gdi32.lib /OUT:build\Kerosene.asi
+rem The version info Windows shows for Kerosene.asi (src\Kerosene.rc, from src\version.h; 0.12.0). rc.exe comes with the
+rem Windows SDK that the C++ workload installs. Without it the build goes on with a warning, and release.bat refuses
+rem the result, so no release ships without its version info.
+set "RES="
+if not exist build mkdir build
+where rc >nul 2>&1
+if errorlevel 1 (
+  echo Warning: rc.exe ^(Windows SDK^) not found: Kerosene.asi is built without its version info.
+) else (
+  rc /nologo /Isrc /fo build\Kerosene.res src\Kerosene.rc
+  if errorlevel 1 goto fail
+  set "RES=build\Kerosene.res"
+)
+if defined LAB_FLAG (echo Building Kerosene.asi WITH THE DEVELOPER LAB ^(not for release^)...) else echo Building Kerosene.asi...
+rem /Brepro: the same source always builds the same Kerosene.asi, byte for byte (no time stamps), so a build checked
+rem (or sent to an antivirus vendor) before a release is the very file the release ships.
+cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /Brepro /D_CRT_SECURE_NO_WARNINGS %LAB_FLAG% /I"%VICEHOOK_SDK%\inc" /Isrc /Fobuild\ src\*.cpp %RES% /link /Brepro /LIBPATH:"%VHLIBDIR%" ViceHook.lib user32.lib gdi32.lib /OUT:build\Kerosene.asi
 if errorlevel 1 goto fail
 
 echo.
-echo Built build\Kerosene.asi
+if defined LAB_FLAG (
+  echo Built build\Kerosene.asi with the developer lab ^(mods\Kerosene\lab.run^). Don't share this build:
+  echo release.bat builds the release without it.
+) else (
+  echo Built build\Kerosene.asi
+)
 echo.
 echo To play it: copy build\Kerosene.asi, and the contents of data\ as a folder named Kerosene,
-echo into your mods folder next to ViceHook.dll.
+echo into your mods folder next to ViceHook.dll. release.bat makes the ready-to-install zip.
 goto done
 
 :fail

@@ -1,8 +1,10 @@
 // Example Addon: a small Kerosene addon with one of each kind of item, events, a changing list, its data folder and
-// an added vehicle. See docs\ADDONS.md. By NaVAWU (github.com/NaVAWU), pull request #30.
+// an added vehicle, and (API 1.2, Kerosene 0.12.1) spawning through Kerosene. See docs\ADDONS.md. By NaVAWU
+// (github.com/NaVAWU), pull request #30; the Spawning page uses the calls from Kyuhl's pull request #102.
 // Build with build.bat, then copy ExampleAddon.asi next to Kerosene.asi in the mods folder.
 #include "kerosene_addon.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -62,6 +64,44 @@ void onEvent(void*, const KeroEventV1* e) {
     showRecent();
 }
 
+// ---- Spawning (API 1.2): vehicles, peds and props made through Kerosene's own spawner -------------------------------
+// The spawn calls wait for the game, so they run inside a job. Each spot is worked out from where the player stands:
+// facing heading h (radians), ahead is (-sin h, cos h) and to the right (cos h, sin h).
+struct Spawned { uint64_t h[2]; };
+Spawned g_spawned[32];
+int g_spawnedCount = 0;
+enum { kVehicle, kPed, kProp };
+
+void keep(const uint64_t h[2]) {
+    if (g_spawnedCount < 32) { g_spawned[g_spawnedCount].h[0] = h[0]; g_spawned[g_spawnedCount].h[1] = h[1]; ++g_spawnedCount; }
+}
+void spawnJob(void* user) {
+    const int what = int(reinterpret_cast<intptr_t>(user));
+    void* c = g_api->context;
+    float at[4];
+    if (g_api->get_player_position(c, at) != KEROSENE_OK) return;
+    const float h = at[3], ahead = what == kVehicle ? 7.f : 3.f;
+    const float x = at[0] - sinf(h) * ahead + (what == kProp ? cosf(h) * 2.f : 0.f);
+    const float y = at[1] + cosf(h) * ahead + (what == kProp ? sinf(h) * 2.f : 0.f);
+    uint64_t made[2];
+    int32_t r;
+    if (what == kVehicle) r = g_api->spawn_vehicle(c, g_api->model_key(c, "buffalo"), x, y, at[2], h, made);
+    else if (what == kPed) r = g_api->spawn_ped(c, g_api->model_key(c, "a_m_m_aa_corporate_formal_mixed_high_00"), x, y, at[2], h + 3.14159265f, made);
+    else r = g_api->spawn_object(c, g_api->model_key(c, "prop_am_parasol_beach_01a"), x, y, at[2], h, made);
+    if (r == KEROSENE_OK) keep(made);
+    else if (r == KEROSENE_LIMIT) g_api->notify(c, "This addon has spawned as much as Addon Settings > Limits allows");
+    else g_api->notify(c, "Couldn't spawn it (see ViceHook.log)");
+}
+void onSpawn(void* user) {
+    if (g_api->post_job(g_api->context, "Example spawn", spawnJob, user) == KEROSENE_QUEUE_FULL) g_api->notify(g_api->context, "Too many jobs waiting");
+}
+// delete_spawned needs no job: it works from a row's function too.
+void onDeleteSpawned(void*) {
+    for (int i = 0; i < g_spawnedCount; ++i) g_api->delete_spawned(g_api->context, g_spawned[i].h);
+    g_spawnedCount = 0;
+}
+void onSpawnedText(void*, char* out, uint32_t capacity) { snprintf(out, capacity, "%d", g_spawnedCount); }
+
 // Crashes this addon on purpose. Kerosene catches it; the third one inside 30 seconds switches the addon off.
 void onCrash(void*) { *static_cast<volatile int*>(nullptr) = 1; }
 }  // namespace
@@ -77,7 +117,7 @@ KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* o
 }
 
 KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const KeroseneApiV1* api) {
-    if (api->size < sizeof(KeroseneApiV1)) return KEROSENE_UNSUPPORTED_ABI;
+    if (api->abi_major != KEROSENE_ADDON_ABI_MAJOR) return KEROSENE_UNSUPPORTED_ABI;
     g_api = api;
     void* c = api->context;
 
@@ -116,6 +156,17 @@ KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const KeroseneApiV1* a
         char dir[512];
         if (api->get_data_dir(c, dir, sizeof dir) == KEROSENE_OK) api->add_info(c, more, "Data folder", dir, nullptr, nullptr);
         if (KEROSENE_API_HAS(api, add_data)) api->add_data(c, KEROSENE_DATA_VEHICLE, "Examples", "buffalo", 0);  // shows as "Example Addon: Examples"
+    }
+
+    // Spawning (API 1.2, Kerosene 0.12.1): only on a Kerosene that has it.
+    if (KEROSENE_API_HAS(api, get_player_position)) {
+        const KeroMenu spawning = api->menu_create(c, "Spawning");
+        api->add_link(c, page, "Spawning", "Vehicles, peds and props made through Kerosene's own spawner.", spawning);
+        api->add_action(c, spawning, "Spawn a Buffalo", "A car in front of you, facing your way.", onSpawn, reinterpret_cast<void*>(intptr_t(kVehicle)));
+        api->add_action(c, spawning, "Spawn a Ped", "Someone in front of you, facing you.", onSpawn, reinterpret_cast<void*>(intptr_t(kPed)));
+        api->add_action(c, spawning, "Spawn a Beach Parasol", "A prop in front of you, a little to the right.", onSpawn, reinterpret_cast<void*>(intptr_t(kProp)));
+        api->add_info(c, spawning, "Spawned", "What this addon has spawned and not deleted yet.", onSpawnedText, nullptr);
+        api->add_action(c, spawning, "Delete What I Spawned", "Deletes everything this addon spawned.", onDeleteSpawned, nullptr);
     }
 
     api->add_action(c, more, "Crash This Addon", "Tests the fault guard: three crashes in 30 seconds switch the addon off.", onCrash, nullptr);

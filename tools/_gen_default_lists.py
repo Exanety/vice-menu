@@ -3,7 +3,8 @@
 Inputs (not shipped): the 327 vehicle names (every "<name>/vehicleinfo" entry in the public
 ViceViewerVI/OpenVI-CE name list) and the ped kit names (".#kit" entries). Categories here are a
 best guess from the names; tools/extract_models.py replaces them with the exact archive categories
-read from your own game files.
+read from your own game files. The shipped peds.txt has since been rebuilt by tools/gen_ped_categories.py
+(categories from the names and the 1.0.2.1 data dump) and tools/gen_animals.py (animals).
 """
 import sys, re
 veh = [l.strip() for l in open(sys.argv[1]) if l.strip()]

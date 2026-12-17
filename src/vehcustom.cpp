@@ -17,6 +17,7 @@
 //             (vehicle, 0..1), _OVERRIDE_NITROUS_CAPACITY 0x20040CD6E8318D64 (vehicle, capacity). A car without nitrous
 //             gets the part while it's on (and loses it again when you turn it off or get out); if the part doesn't
 //             take, a capacity of its own instead (put back to 0 the same way).
+//   Parts     moved to the Mod Shop (vehshop.cpp, 0.11.1): every slot, from Gamen0ut's pull request #133.
 // A fit that doesn't show in the slot 0.4 s later is said once (the car may have no mod component: then the game
 // ignores the calls). Everything on the UI fiber: menu actions and vcustom::tick.
 #include "kerosene.h"
@@ -207,11 +208,14 @@ void tickNitro(double now) {
 }
 }  // namespace
 
-// Built once, linked from Vehicle Options.
-int buildMenu() {
+// Built once, linked from Vehicle.
+int buildMenu(const std::function<void(ui::Menu&)>& afterPaint) {
     static int s_id = -1;
     if (s_id >= 0) return s_id;
-    const int id = s_id = ui::create("Vehicle Mods", "vehicle_mods");
+    // 0.11.0: Vehicle > Vehicle Modifications, everything a mod shop changes: the paint on a page of its own (its rows
+    // keep their remembered values under vehicle_mods), the game's presets and the tracker (afterPaint: vehicles.cpp),
+    // nitrous and parts.
+    const int id = s_id = ui::create("Paint & Nitrous", "vehicle_mods");
     std::vector<std::string> presets;
     for (const Preset& p : kPresets) presets.emplace_back(p.name);
     ui::get(id)
@@ -224,9 +228,12 @@ int buildMenu() {
             unpack(0);
             paint(true, false, false);
         })
+        .quietRestore()  // the colours come back, but nothing is painted by itself at a start (Remember Options)
         .colour("Primary Colour", &g_paint[0], "Any colour: the nearest of the game's own paints (about 4,000 in 1.0.2.1), fitted "
                 "the way the mod shop fits them.", [] { unpack(0); live(true); })
+        .quietRestore()
         .colour("Secondary Colour", &g_paint[1], "The second colour, on vehicles that have one.", [] { unpack(1); live(false); })
+        .quietRestore()
         .toggle("Live Paint", &g_live, "On: a colour you pick goes on the car at once. Off: pick both, then Paint Job > Apply Both.")
         .acts("Paint Job", {
             {"Apply Both", "Puts both colours on the vehicle you're in.",

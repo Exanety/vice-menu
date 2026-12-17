@@ -2,8 +2,9 @@
 
 Usage: python tools/gen_animals.py [animal model names, one per line; default tools/animal_models.txt] [--write]
 The names come from the Vice Viewer VI name list (tools/bin/names.txt.gz): every `cr?_<species>_<variant>_<m|f>_<nn>`
-model (cra amphibians, crb birds, crc crustaceans, crf fish, cri insects and spiders, crm mammals, crr reptiles) and
-the a_c_* ones. A numbered family with a gap (bald eagle _00 and _03) gets the missing numbers too: the plugin checks
+model (cra amphibians, crb birds, crc crustaceans, crf fish, cri insects and spiders, crm mammals, crr reptiles). The
+old a_c_* names (alligator, bat, crawfish, Canada goose, parrot, wild turkey) are gone: the game has no such models.
+A numbered family with a gap (bald eagle _00 and _03) gets the missing numbers too: the plugin checks
 every name against the running game and hides the ones it rejects.
 Output lines: `Animals/<Class>/<Habitat>|<model>||name=<English>` (peds.txt), and with --write the Animals lines of
 data/peds.txt and src/models_default.inc are replaced and Chinese names are added to data/locales/zh-CN.ini
@@ -149,11 +150,6 @@ N = {
     "turtle_seagreen": ("Green Sea Turtle", "绿海龟", "Water"), "turtle_snappingflorida": ("Florida Snapping Turtle", "佛罗里达拟鳄龟", "Water"),
     "turtle_softshellflorida": ("Florida Softshell Turtle", "佛罗里达鳖", "Water"),
 }
-A_C = {  # the older a_c_* models: (class, habitat, English, Chinese)
-    "a_c_alligator_01": ("Reptiles", "Water", "Alligator", "短吻鳄"), "a_c_bat_01": ("Mammals", "Sky", "Bat", "蝙蝠"),
-    "a_c_crawfish_01": ("Crustaceans & Insects", "Water", "Crawfish", "小龙虾"), "a_c_goosecanada_01": ("Birds", "Sky", "Canada Goose (Old)", "加拿大雁（旧）"),
-    "a_c_parrot_01": ("Birds", "Sky", "Parrot", "鹦鹉"), "a_c_turkeywild_01": ("Birds", "Land", "Wild Turkey", "野火鸡"),
-}
 CLASS = {"cra": ("Amphibians", "Land"), "crb": ("Birds", "Sky"), "crc": ("Crustaceans & Insects", "Water"), "crf": ("Fish", "Water"),
          "cri": ("Crustaceans & Insects", "Land"), "crm": ("Mammals", "Land"), "crr": ("Reptiles", "Land")}
 MISC_KEYS = {"jellyfish_manowar", "jellyfish_moon"}  # not fish: with the crustaceans and insects
@@ -173,10 +169,6 @@ def rows(names):
             names.add(f"{pre}_{key}_{g}_{i:02d}")
     out = []
     for n in sorted(names):
-        if n in A_C:
-            cls, hab, en, zh = A_C[n]
-            out.append((cls, hab, n, en, zh))
-            continue
         m = PAT.match(n)
         if not m:
             continue

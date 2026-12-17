@@ -59,12 +59,17 @@ bool groundZ(Vec3 at, float* z);
 bool waypoint(Vec3* out);                           // false: no waypoint set (z may be 0: not loaded yet)
 void clock(int* hours, int* minutes);               // the game's time of day
 bool playerAiming();                                // free aiming with a weapon (corroborated, not verified)
+Handle storyCharacter();                            // Jason or Lucia, even while you're another ped (then hidden nearby)
+// A line through the world (buildings, vehicles, peds; `ignore` isn't hit). Unknown: the game gave no answer.
+enum class Probe : uint8_t { Unknown, Clear, Hit };
+Probe probe(Vec3 from, Vec3 to, Handle ignore, Vec3* hitAt, Handle* hitEntity);
 }  // namespace world
 
 // ---- the screen and the camera that renders it ----------------------------------------------
 namespace screen {
 bool project(Vec3 w, float* x, float* y);           // window fractions 0..1 (origin top left); false: off screen
 Vec3 cameraPosition();                              // the camera the game rendered this frame
+Vec3 gameplayCameraPosition();                      // the gameplay camera: where the crosshair's line starts
 float cameraYaw();                                  // radians; forward = (-sin yaw, cos yaw, 0)
 float cameraPitch();                                // radians, up positive
 float cameraFov();                                  // vertical field of view, degrees
@@ -84,6 +89,8 @@ bool inAir(Handle e);
 int health(Handle e);
 int maxHealth(Handle e);
 void setHealth(Handle e, int value);                // sets the maximum too
+void setHealthBy(Handle e, int value, Handle source);  // health only, the loss counted as source's doing (a kill too)
+void push(Handle e, Vec3 force);                    // a shove in world directions (an impulse, as Super Jump's)
 void setInvincible(Handle e, bool on);              // no damage at all
 void keep(Handle e);                                // never streamed out or cleaned up by the game
 void teleport(Handle e, Vec3 at);
@@ -150,6 +157,13 @@ void joinGroup(Handle p, Handle group);
 void leaveGroup(Handle p);
 void setGroupTeleport(Handle p, Handle group, bool allowed);  // the game's "pop to the leader"
 }  // namespace ped
+
+// ---- weapons ---------------------------------------------------------------------------------
+namespace weapon {
+uint32_t held(Handle p);                            // the weapon in its hands (the unarmed hash with none)
+bool isGun(uint32_t weapon);                        // fires bullets: not unarmed, melee, a throwable or a tool
+void fireBullet(Vec3 from, Vec3 to, int damage, uint32_t weapon, Handle owner);  // one bullet of it, owner's shot
+}  // namespace weapon
 
 namespace vehicle {
 bool seatFree(Handle v, int seat);

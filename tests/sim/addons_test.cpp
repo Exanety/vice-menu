@@ -1,5 +1,6 @@
 // Kerosene - simulator test for the addon API (addons.cpp). Built with sim.cpp by run_sim.sh.
-// By NaVAWU (github.com/NaVAWU), pull request #30; checks for the 0.10.0 merge fixes added on merge.
+// By NaVAWU (github.com/NaVAWU), pull request #30; checks for the 0.10.0 merge fixes added on merge. The API 1.2 spawning
+// checks are from Kyuhl's pull request #102 (github.com/Kyuhl), with more for what 0.12.1 added on merge.
 #include "kerosene.h"
 
 // A fake addon: what an addon author's code looks like from the other side of the C API.
@@ -140,6 +141,61 @@ static int32_t KEROSENE_CALL failInfo(KeroseneAddonInfoV1* o) { fakeInfo(o); str
 static int gFailInits = 0;
 static int32_t KEROSENE_CALL failInit(const KeroseneApiV1*) { ++gFailInits; return KEROSENE_ERROR; }
 
+// An addon that spawns through Kerosene (ABI 1.2, Kyuhl's #102): only from inside its own job.
+struct Spawner {
+    const KeroseneApiV1* api = nullptr;
+    uint64_t vkey = 0, pkey = 0, okey = 0, lazy = 0;
+    uint64_t veh[2] = {}, ped[2] = {}, obj[2] = {}, lz[2] = {}, extra[2] = {};
+    int32_t rv = -1, rp = -1, ro = -1, rl = -1, rBad = -1, rNan = -1, rWrong = -1, rExtra = -1;
+    double wrongTook = -1;
+    int told = 0, jobsDone = 0, tickTries = 0, tickRefused = 0, inits = 0;
+    bool tickTry = false, badZeroed = false;
+};
+static Spawner gP;
+extern double g_simTime;
+static int32_t KEROSENE_CALL spInfo(KeroseneAddonInfoV1* o) { fakeInfo(o); strcpy(o->id, "test.spawner"); strcpy(o->name, "Spawner Addon"); o->abi_minor = 2; return KEROSENE_OK; }
+static void KEROSENE_CALL spEvent(void*, const KeroEventV1* e) { if (e->type == KEROSENE_EVENT_ENTITY_SPAWNED) ++gP.told; }
+static void KEROSENE_CALL spTick(void*, double) {
+    if (!gP.tickTry) return;
+    uint64_t h[2];
+    ++gP.tickTries;
+    gP.tickRefused += gP.api->spawn_vehicle(gP.api->context, gP.vkey, 1.f, 2.f, 3.f, 0.f, h) == KEROSENE_NOT_IN_JOB;
+}
+static int32_t KEROSENE_CALL spInit(const KeroseneApiV1* a) {
+    gP.api = a;
+    ++gP.inits;
+    if (!KEROSENE_API_HAS(a, spawn_vehicle) || !KEROSENE_API_HAS(a, get_player_position)) return KEROSENE_UNSUPPORTED_ABI;
+    a->subscribe(a->context, KEROSENE_EVENT_ENTITY_SPAWNED, spEvent, nullptr);
+    a->register_tick(a->context, spTick, nullptr);
+    a->menu_create(a->context, "Spawner");
+    return KEROSENE_OK;
+}
+static void KEROSENE_CALL spAll(void*) {
+    const KeroseneApiV1* a = gP.api;
+    float at[4] = {};
+    a->get_player_position(a->context, at);
+    gP.rv = a->spawn_vehicle(a->context, gP.vkey, at[0] + 6.f, at[1], at[2], 0.5f, gP.veh);
+    gP.rp = a->spawn_ped(a->context, gP.pkey, at[0] + 3.f, at[1], at[2], 1.5f, gP.ped);
+    gP.ro = a->spawn_object(a->context, gP.okey, at[0], at[1] + 3.f, at[2], 2.5f, gP.obj);
+    gP.rl = a->spawn_ped(a->context, gP.lazy, at[0] - 3.f, at[1], at[2], 0.f, gP.lz);
+    uint64_t h[2] = {7, 7};
+    gP.rBad = a->spawn_vehicle(a->context, 0, 1.f, 2.f, 3.f, 0.f, h);
+    gP.badZeroed = h[0] == 0 && h[1] == 0;
+    gP.rNan = a->spawn_ped(a->context, gP.pkey, NAN, 2.f, 3.f, 0.f, h);
+    const double t0 = g_simTime;
+    gP.rWrong = a->spawn_vehicle(a->context, gP.pkey, 1.f, 2.f, 3.f, 0.f, h);  // a ped model
+    gP.wrongTook = g_simTime - t0;
+    ++gP.jobsDone;
+}
+static void KEROSENE_CALL spExtra(void*) {
+    float at[4] = {};
+    gP.api->get_player_position(gP.api->context, at);
+    gP.rExtra = gP.api->spawn_vehicle(gP.api->context, gP.vkey, at[0] + 9.f, at[1], at[2], 0.f, gP.extra);
+    ++gP.jobsDone;
+}
+void simAddObjectModel(uint64_t key);
+void simAddLazyPed(uint64_t key);
+
 void simTap(int vk);
 void simType(const char* s);
 static char gTyped[200] = "";
@@ -150,6 +206,9 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
     {
         gA.ticks = 0;
         addons::Module fake{fakeInfo, fakeInit, fakeShutdown, 0x7000, "fake.asi"};
+        auto homeHas = [](const char* label) { for (auto& it : ui::get(0).items) if (it.label == label) return true; return false; };
+        ui::rebuildMenu(0);
+        CHECK(!homeHas("Addons") && homeHas("Settings"), "no addon yet: the main menu has no Addons row (0.11.0)");
         CHECK(addons::load(fake), "a well-formed addon loads");
         CHECK(!addons::load(fake), "a second addon with the same id is rejected");
         addons::Module bad{fakeInfoBadAbi, fakeInit, nullptr, 0x7100, "bad.asi"};
@@ -166,8 +225,9 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
             for (size_t i = 0; i < it.size(); ++i) if (it[i].label == label) return int(i);
             return -1;
         };
+        ui::rebuildMenu(0);  // as opening the menu, or going back to it, does
         const int home = find(0, "Addons");
-        CHECK(home >= 0, "the main menu links to Addons");
+        CHECK(home >= 0 && find(0, "Settings") == home + 1, "with an addon loaded the main menu links to Addons, just above Settings");
         const int pageId = ui::get(0).items[home].target;
         ui::push(pageId);
         const int row = find(pageId, "Fake Addon");
@@ -212,7 +272,8 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
           frames(40);
           CHECK(gA.spawned == 1 && gA.spawnKind == KEROSENE_ENTITY_VEHICLE && gA.spawnModel == veh[0].key, "a vehicle Kerosene spawns is reported with its model (%d)", gA.spawned); }
         { const auto& peds = models::list(models::PEDS);
-          uint64_t key = 0; for (const auto& m : peds) if (m.state == 1) { key = m.key; break; }
+          uint64_t key = 0;  // an accepted model that isn't the one the player has (player_story000_00 comes first in peds.txt)
+          for (const auto& m : peds) if (m.state == 1 && m.key != game::modelOf(game::me())) { key = m.key; break; }
           const int before = gA.spawned;
           jobs::post("event test", [&] { Ped p; game::createPed(key, Vector3{101.f, 200.f, 30.f}, 0.f, &p); });
           frames(40);
@@ -239,7 +300,11 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
             return -1;
         };
         ui::push(pageId);
-        const int setId = ui::get(pageId).items[rowOf(pageId, "Addon Settings")].target;
+        const int setId = addons::settingsMenu();
+        { const int settingsPage = ui::get(0).items[find(0, "Settings")].target;
+          const int adv = ui::get(settingsPage).items[rowOf(settingsPage, "Advanced")].target;
+          CHECK(rowOf(adv, "Addon Settings") >= 0 && ui::get(adv).items[rowOf(adv, "Addon Settings")].target == setId &&
+                rowOf(pageId, "Addon Settings") < 0, "Addon Settings is in Settings > Advanced, not on the Addons page"); }
         ui::push(setId);
         CHECK(rowOf(setId, "Addons Enabled") >= 0 && rowOf(setId, "Rescan Addons") >= 0 && rowOf(setId, "Limits") >= 0 && rowOf(setId, "Fake Addon") >= 0,
               "Addon Settings has the master switch, rescan, a link to Limits and one row per addon");
@@ -405,7 +470,7 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
             addons::Module bad{failInfo, failInit, nullptr, 0x7500, "failing.asi"};
             CHECK(!addons::load(bad) && gFailInits == 1, "an addon whose init fails is not loaded");
             ui::push(pageId);
-            const int setId2 = ui::get(pageId).items[rowOf2(pageId, "Addon Settings")].target;
+            const int setId2 = addons::settingsMenu();
             ui::push(setId2);
             const int r = rowOf2(setId2, "Failing Addon");
             CHECK(r >= 0 && ui::get(setId2).items[r + 1].value() == "Failed" && ui::get(setId2).items[r + 2].value() == "init returned 1", "it is listed as Failed with the reason");
@@ -417,7 +482,7 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
         // The limits are settings: the Limits page changes them at once, and they are saved clamped.
         {
             ui::push(pageId);
-            const int setId3 = ui::get(pageId).items[rowOf2(pageId, "Addon Settings")].target;
+            const int setId3 = addons::settingsMenu();
             ui::push(setId3);
             const int limId = ui::get(setId3).items[rowOf2(setId3, "Limits")].target;
             ui::push(limId);
@@ -474,7 +539,7 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
             ui::pop(); ui::pop();
             // "Restart": switch it off and on (a fresh record runs init again).
             ui::push(pageId);
-            const int setId5 = ui::get(pageId).items[rowOf2(pageId, "Addon Settings")].target;
+            const int setId5 = addons::settingsMenu();
             ui::push(setId5);
             auto toggle = [&](const char* name, bool on) { auto& t = ui::get(setId5).items[rowOf2(setId5, name)]; *t.b = on; t.fn(); frames(3); };
             toggle("Saved Addon", false);
@@ -524,6 +589,88 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
             CHECK(!(gA.api->get_state(gA.api->context) & KEROSENE_STATE_MENU_OPEN), "the state says the menu is closed");
             ui::open(); frames(2);
             CHECK(gA.api->get_state(gA.api->context) & KEROSENE_STATE_MENU_OPEN, "and open");
+        }
+        // Spawning through Kerosene (ABI 1.2, Kyuhl's #102, and what 0.12.1 added on merge).
+        {
+            addons::Module sp{spInfo, spInit, nullptr, 0x7A00, "spawner.asi"};
+            CHECK(addons::load(sp), "an addon built for API 1.2 loads and finds the spawn calls");
+            CHECK(gA.api->abi_minor == 2 && KEROSENE_API_HAS(gA.api, get_player_position) && gA.api->spawn_object, "an addon built for 1.1 gets the 1.2 table too");
+            const KeroseneApiV1* a = gP.api;
+            void* c = a->context;
+            for (const auto& m : models::list(models::VEHICLES)) if (m.state == 1) { gP.vkey = m.key; break; }
+            for (const auto& m : models::list(models::PEDS)) if (m.state == 1) { gP.pkey = m.key; break; }
+            gP.okey = util::modelKey("prop_am_parasol_beach_01a");
+            simAddObjectModel(gP.okey);
+            gP.lazy = util::modelKey("test_lazy_ped_for_addons");
+            simAddLazyPed(gP.lazy);
+            // model_key and model_kind
+            const models::Model* over = nullptr;
+            for (const auto& m : models::list(models::VEHICLES)) if (m.key != util::modelKey(m.name)) { over = &m; break; }
+            CHECK(a->model_key(c, "BUFFALO") == util::modelKey("buffalo") && a->model_key(c, "prop_am_parasol_beach_01a") == gP.okey,
+                  "model_key: a name, any case, gives the model's 64-bit key");
+            CHECK(!over || a->model_key(c, over->name.c_str()) == over->key, "model_key: a key Kerosene's lists give a model (a 0x column) wins over the hash (%s)",
+                  over ? over->name.c_str() : "none listed");
+            CHECK(a->model_key(c, "") == 0 && a->model_key(c, nullptr) == 0 && a->model_key(c, std::string(100, 'x').c_str()) == 0, "model_key: empty, null or over-long: 0");
+            CHECK(a->model_kind(c, gP.vkey) == KEROSENE_ENTITY_VEHICLE && a->model_kind(c, gP.pkey) == KEROSENE_ENTITY_PED &&
+                  a->model_kind(c, gP.okey) == KEROSENE_ENTITY_OBJECT && a->model_kind(c, 0x1234ull) == -1, "model_kind: vehicle, ped, object, none");
+            float at[4] = {};
+            const Vector3 me = game::coords(game::me());
+            CHECK(a->get_player_position(c, at) == KEROSENE_OK && at[0] == me.x && at[1] == me.y && at[2] == me.z && at[3] == game::heading(game::me()),
+                  "get_player_position: where the player stands and their heading");
+            // Not from outside a job.
+            uint64_t h[2] = {7, 7};
+            CHECK(a->spawn_vehicle(c, gP.vkey, 1.f, 2.f, 3.f, 0.f, h) == KEROSENE_NOT_IN_JOB && h[0] == 0 && h[1] == 0,
+                  "outside a job a spawn is refused with NOT_IN_JOB and the handle zeroed");
+            CHECK(gA.api->spawn_vehicle(gA.api->context, gP.vkey, 1.f, 2.f, 3.f, 0.f, h) == KEROSENE_NOT_IN_JOB, "so is a call from another addon (outside its own job)");
+            const int others0 = gA.spawned;
+            gP.tickTry = true;
+            CHECK(a->post_job(c, "spawn test", spAll, nullptr) == KEROSENE_OK, "a spawn job is posted");
+            frames(200);
+            gP.tickTry = false;
+            CHECK(gP.jobsDone == 1 && gP.rv == KEROSENE_OK && gP.rp == KEROSENE_OK && gP.ro == KEROSENE_OK,
+                  "inside its job spawn_vehicle, spawn_ped and spawn_object work (%d, %d, %d)", gP.rv, gP.rp, gP.ro);
+            const Entity v{gP.veh[0], gP.veh[1]}, p{gP.ped[0], gP.ped[1]}, o{gP.obj[0], gP.obj[1]}, l{gP.lz[0], gP.lz[1]};
+            CHECK(game::exists(v) && game::exists(p) && game::exists(o), "and hand back handles of entities that exist");
+            CHECK(game::spawnedByKerosene(v) && game::spawnedByKerosene(p) && game::spawnedByKerosene(o), "they count as Kerosene's (Clear Area removes them)");
+            CHECK(std::fabs(game::heading(p) - 1.5f) < 0.01f && std::fabs(game::heading(o) - 2.5f) < 0.01f, "a ped and an object face the heading given (%.2f, %.2f)",
+                  game::heading(p), game::heading(o));
+            CHECK(gP.rl == KEROSENE_OK && game::exists(l), "a ped model the game only knows once requested is loaded and made (%d)", gP.rl);
+            CHECK(gP.rBad == KEROSENE_BAD_ARG && gP.badZeroed && gP.rNan == KEROSENE_BAD_ARG, "a model key of 0 or a coordinate that isn't a number: BAD_ARG");
+            CHECK(gP.rWrong == KEROSENE_BAD_ARG && gP.wrongTook < 0.05, "a ped model to spawn_vehicle: BAD_ARG at once, nothing loaded (%.2f s)", gP.wrongTook);
+            CHECK(gP.tickTries > 0 && gP.tickRefused == gP.tickTries, "while the job waits for the game, the addon's tick still can't spawn (%d of %d refused)", gP.tickRefused, gP.tickTries);
+            CHECK(gA.spawned == others0 + 3 && gP.told == 0, "other addons are told of the vehicle and both peds, not the object; the one that spawned is not (%d, %d)",
+                  gA.spawned - others0, gP.told);
+            // delete_spawned: from a tick or a row too, its own spawns only.
+            const uint64_t player[2] = {game::me().a, game::me().b};
+            CHECK(a->delete_spawned(c, player) == KEROSENE_BAD_HANDLE && game::exists(game::me()), "delete_spawned: the player isn't one of its spawns (BAD_HANDLE)");
+            CHECK(gA.api->delete_spawned(gA.api->context, gP.ped) == KEROSENE_BAD_HANDLE && game::exists(p), "nor is another addon's spawn");
+            CHECK(a->delete_spawned(c, gP.ped) == KEROSENE_OK && !game::exists(p), "its own ped: deleted, outside any job");
+            CHECK(a->delete_spawned(c, gP.ped) == KEROSENE_BAD_HANDLE, "a second time: no longer one of its spawns");
+            // The limit: spawns alive per addon (vehicle, object and lazy ped now). Deleted ones stop counting.
+            { util::Ini x; x.set("addon_max_spawns", "3"); addons::readSettings(x); }
+            gP.api->post_job(c, "spawn test", spExtra, nullptr);
+            frames(120);
+            CHECK(gP.rExtra == KEROSENE_LIMIT && gP.extra[0] == 0 && gP.extra[1] == 0, "Max Spawned Entities 3: a fourth is refused with LIMIT (%d)", gP.rExtra);
+            { int n = 0; for (auto& ln : logs) n += ln.find("addon test.spawner: the limit for spawned entities is reached") != std::string::npos; CHECK(n == 1, "and the limit is logged once (%d)", n); }
+            // Switched off and on: a new record, its spawns still count.
+            ui::push(pageId);
+            const int setSp = addons::settingsMenu();
+            ui::push(setSp);
+            auto toggleSp = [&](bool on) { auto& t = ui::get(setSp).items[rowOf2(setSp, "Spawner Addon")]; *t.b = on; t.fn(); frames(3); };
+            toggleSp(false);
+            toggleSp(true);
+            ui::pop(); ui::pop();
+            gP.api->post_job(gP.api->context, "spawn test", spExtra, nullptr);
+            frames(120);
+            CHECK(gP.inits == 2 && gP.rExtra == KEROSENE_LIMIT, "switched off and on, its spawns still alive still count (%d)", gP.rExtra);
+            CHECK(gP.api->delete_spawned(gP.api->context, gP.lz) == KEROSENE_OK && !game::exists(l), "and can still be deleted");
+            gP.api->post_job(gP.api->context, "spawn test", spExtra, nullptr);
+            frames(120);
+            CHECK(gP.rExtra == KEROSENE_OK, "after one is deleted there is room again (%d)", gP.rExtra);
+            { util::Ini x; x.set("addon_max_spawns", "99999"); addons::readSettings(x); util::Ini w; addons::writeSettings(w);
+              CHECK(w.get("addon_max_spawns") == "512", "the spawn limit is clamped when read (%s)", w.get("addon_max_spawns").c_str()); }
+            { util::Ini d; addons::readSettings(d); }  // back to the defaults
+            for (uint64_t* e : {gP.veh, gP.obj, gP.extra}) gP.api->delete_spawned(gP.api->context, e);
         }
         // Vehicles, peds and scenarios from addons.
         {
@@ -604,7 +751,7 @@ void addonsTest(int& pass, int& fail, void (*frames)(int), const std::vector<std
             CHECK(count(models::VEHICLES, "Data Addon: Garage", "apicar") == 1 && addons::dataLines(2).size() >= 1, "scenarios are listed too");
             // Files are read when the addon starts, so switch it off and on again.
             ui::push(pageId);
-            const int setId4 = ui::get(pageId).items[rowOf2(pageId, "Addon Settings")].target;
+            const int setId4 = addons::settingsMenu();
             ui::push(setId4);
             CHECK(locations::ids("Data Addon: Spots").size() == 1, "a place added with add_location is listed");
             { auto& t = ui::get(setId4).items[rowOf2(setId4, "Data Addon")]; *t.b = false; t.fn(); frames(2); }

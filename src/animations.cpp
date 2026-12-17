@@ -68,14 +68,21 @@ void stop() {
             if (p != me) TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
 }
 
+// 0.12.1: a search matches the name and group as the menu shows them too, not only the English (in Polish, Chinese
+// and the rest the names are translated, and a search in that language found nothing).
+bool matches(const AnimEntry& a, const std::string& f) {
+    if (f.empty()) return true;
+    auto has = [&f](const std::string& s) { return util::lower(s).find(f) != std::string::npos; };
+    const char* g = kGroups[a.group];
+    return has(a.name) || has(g) || has(i18n::nameHash("animation", a.hash, a.name)) || has(i18n::name("category", g, g));
+}
+
 void addItems(ui::Menu& m, int group, const std::string& filter) {
     const std::string f = util::lower(filter);
     for (int i = 0; i < kCount; ++i) {
         const AnimEntry& a = kAnims[i];
         if (group >= 0 && a.group != group) continue;
-        if (!f.empty() && util::lower(a.name).find(f) == std::string::npos &&
-            util::lower(kGroups[a.group]).find(f) == std::string::npos)
-            continue;
+        if (!matches(a, f)) continue;
         const uint32_t h = a.hash;
         const std::string name = i18n::nameHash("animation", a.hash, a.name);
         const std::string group = i18n::name("category", kGroups[a.group], kGroups[a.group]);
@@ -91,6 +98,14 @@ void search(int menuId) {
     });
 }
 }  // namespace
+
+// Simulator only: how many animations a search finds.
+int testSearchCount(const char* q) {
+    const std::string f = util::lower(q);
+    int n = 0;
+    for (int i = 0; i < kCount; ++i) n += matches(kAnims[i], f) ? 1 : 0;
+    return n;
+}
 
 int buildMenu() {
     int id = ui::create("Animations", "animations");
@@ -131,13 +146,13 @@ int buildMenu() {
         if (g_group < 0 || g_group >= kGroupCount) return;
         m.title = i18n::name("category", kGroups[g_group], kGroups[g_group]);
         m.action("Stop Animation", "End the current animation.", [] { stop(); });
-        m.action("Search in " + m.title, "Filter by name.", [] { search(ui::currentMenu()); });
+        m.action(util::fmt("Search in %s", i18n::tr(m.title).c_str()), "Filter by name.", [] { search(ui::currentMenu()); });
         if (!m.filter.empty()) m.action("Clear Search", "Show the whole group.", [] { ui::get(ui::currentMenu()).filter.clear(); ui::refresh(); });
         addItems(m, g_group, m.filter);
     };
     ui::get(g_searchMenu).rebuild = [](ui::Menu& m) {
         m.action("Search...", "Type part of a name.", [] { search(g_searchMenu); })
-            .val([] { return ui::get(g_searchMenu).filter.empty() ? std::string("(type)") : "\"" + ui::get(g_searchMenu).filter + "\""; });
+            .val([] { return ui::get(g_searchMenu).filter.empty() ? i18n::tr("(type)") : "\"" + ui::get(g_searchMenu).filter + "\""; });
         m.action("Stop Animation", "End the current animation.", [] { stop(); });
         if (ui::get(g_searchMenu).filter.empty()) return;
         addItems(m, -1, m.filter);

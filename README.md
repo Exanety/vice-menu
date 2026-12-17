@@ -5,7 +5,7 @@
 A story-mode mod menu for **GTA VI** (Xbox Series build **1.0.2.1**) running under a PC port such as Vodka or larp.
 Offline only.
 
-**VICE Menu is a modified version of [Kerosene](https://github.com/ACDevkit/Kerosene) 0.10.2-alpha by ACDevkit and its
+**VICE Menu is a modified version of [Kerosene](https://github.com/ACDevkit/Kerosene) 0.12.1-alpha by ACDevkit and its
 contributors.** Most of what it can do is their work. VICE Menu adds a new look, a reorganised menu and the features
 below. It isn't made or supported by the Kerosene team, so please don't send them bugs you find here.
 
@@ -25,7 +25,11 @@ screenshot.*
 - **Colour picker:** pick any ESP or paint colour with the mouse.
 - **Ped ESP skeletons**, with the ped types, labels and style each in one place.
 - **Handling:** grip, drift, brakes, handbrake, steering and ride height.
+- **No update check:** VICE Menu never goes online.
 - **Screen Effects:** the game's own drunk, camera, arcade and story looks.
+- **Jetpack, Rewind Time, Flying Car, slow motion** while aiming or on a kill, waves and flood, time-lapse days, and
+  skipping cutscenes and fail screens.
+- **Prone, Auto-Walk, Portals, Drive on Water, Time Follows You** and a **Flashmob** for the people around you.
 - **More actions:** super jump, damage immunity, engine and doors, quick vehicle moves, orders for nearby peds,
   auto-teleport to your waypoint and a closer third-person camera.
 
@@ -71,6 +75,8 @@ On a controller it's RB + d-pad left (R1 + left on PlayStation). You can change 
 - **[ViceHook](https://github.com/0x000NULL/vicehook)**: the script hook it runs on.
 - **[GrandTheftMenu](https://github.com/APOTHEKKER/GrandTheftMenu)**: its feature list gave the idea for some of the
   added features. No code was taken from it.
+- **WorkshopVI-Trainer**, **worldsmith by worldsmithh**, **x3Vice** and **Menyoo DX12**: ideas and native hashes for the newer options. No code was
+  taken from them.
 - **Banner:** the [Jubilee screenshot](https://gta.wiki/w/File:Jubilee-GTAVI-FrontQuarter.png) is by Monkeypolice188 on GTA
   Wiki. Grand Theft Auto VI is © Rockstar Games, so the MIT licence doesn't cover that picture.
 - Everything else is in [THIRD-PARTY.txt](THIRD-PARTY.txt) and in the menu under Settings > About.

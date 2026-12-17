@@ -1,5 +1,5 @@
-/* Kerosene addon API, version 1.1 (Kerosene 0.10.0 and later). See docs/ADDONS.md.
- * By NaVAWU (github.com/NaVAWU), pull request #30.
+/* Kerosene addon API, version 1.2 (Kerosene 0.12.1 and later; 1.0 and 1.1: Kerosene 0.10.0 and later). See docs/ADDONS.md.
+ * By NaVAWU (github.com/NaVAWU), pull request #30. 1.2, spawning through Kerosene: Kyuhl (github.com/Kyuhl), pull request #102.
  * An addon exports kerosene_addon_info and kerosene_addon_init (required) and kerosene_addon_shutdown (optional).
  * Everything runs on Kerosene's UI fiber: return quickly and never wait. Use post_job for work that must wait. */
 #ifndef KEROSENE_ADDON_H
@@ -14,7 +14,7 @@ extern "C" {
 
 /* The API table only grows within a major version; check api->size before using newer fields. */
 #define KEROSENE_ADDON_ABI_MAJOR 1u
-#define KEROSENE_ADDON_ABI_MINOR 1u
+#define KEROSENE_ADDON_ABI_MINOR 2u
 
 #if defined(_WIN32)
 #define KEROSENE_CALL __cdecl
@@ -34,7 +34,8 @@ enum {
     KEROSENE_UNSUPPORTED_ABI = 5,  /* built for an ABI Kerosene doesn't support */
     KEROSENE_DUPLICATE_ID = 6,  /* another addon already uses this id */
     KEROSENE_LIMIT = 7,  /* a size or count limit was reached */
-    KEROSENE_NOT_ACTIVE = 8  /* the addon is off, faulted or going away */
+    KEROSENE_NOT_ACTIVE = 8,  /* the addon is off, faulted or going away */
+    KEROSENE_NOT_IN_JOB = 9   /* (ABI 1.2) the call must be made from inside one of your own post_job jobs */
 };
 
 /* Why kerosene_addon_init is being called (api->init_reason). */
@@ -75,7 +76,8 @@ enum {
     KEROSENE_EVENT_TELEPORTED = 7,            /* data: KeroTeleportedV1, after Kerosene moved the player to a place and landed */
     KEROSENE_EVENT_CLEAN_MODE_CHANGED = 8     /* data: KeroCleanModeV1 */
 };
-enum { KEROSENE_ENTITY_PED = 0, KEROSENE_ENTITY_VEHICLE = 1 };
+/* KEROSENE_ENTITY_OBJECT (ABI 1.2) is for model_kind and spawn_object only: KEROSENE_EVENT_ENTITY_SPAWNED is never sent for an object. */
+enum { KEROSENE_ENTITY_PED = 0, KEROSENE_ENTITY_VEHICLE = 1, KEROSENE_ENTITY_OBJECT = 2 };
 enum { KEROSENE_MAX_SUBSCRIPTIONS = 32 };
 
 typedef struct KeroEventV1 {
@@ -228,7 +230,7 @@ typedef struct KeroseneApiV1 {
     /* A place for Teleport > Locations. x, y, z are game coordinates (z 0: find the ground). region and district may be NULL;
      * category is shown as "<your name>: <category>". The same can be a locations.txt in your data folder (Kerosene's
      * format: id|x|y|z|region|district|category|flags|name|area). A themes folder in your data folder adds themes to
-     * Menu Settings > Accent Color, named "<your name>: <theme name>". */
+     * Settings > Appearance > Accent Color, named "<your name>: <theme name>". */
     int32_t(KEROSENE_CALL* add_location)(void* ctx, const char* name, float x, float y, float z, const char* region, const char* district, const char* category);
 
     /* A heading on a page: shown as "---- label ----". An empty label gives a plain separator line. */
@@ -246,6 +248,40 @@ typedef struct KeroseneApiV1 {
      * unique on their page and don't rename them. If a value was saved, it replaces the one you created the item with,
      * and your callback is called with it on the next tick (not inside init). The user can turn this off in Addon Settings. */
     int32_t(KEROSENE_CALL* item_set_saved)(void* ctx, KeroItem item, int32_t saved);
+
+    /* Spawning (ABI 1.2, Kyuhl's pull request #102): check KEROSENE_API_HAS(api, spawn_vehicle) first.
+     * Creates a vehicle or ped the way Kerosene's own Vehicle and Ped Spawners do (the model is loaded, made, retried once,
+     * released): model_key is the 64-bit model key (model_key() gives it for a name), x, y, z game coordinates, heading in
+     * radians (GTA VI's unit; facing heading h, ahead is (-sin h, cos h)). The entity is a mission entity (it doesn't
+     * despawn), counts as Kerosene's (World > Clear Area removes it) and is yours: delete it with delete_spawned.
+     * On KEROSENE_OK out_handle gets the game's 16-byte entity reference {a, b}, as in KeroEntitySpawnedV1; on any other
+     * result it is zeroed.
+     * Only from inside a job you posted with post_job: creating waits frames on the worker fiber, and the call returns
+     * once the entity exists (or with KEROSENE_ERROR when the game won't make it). Anywhere else: KEROSENE_NOT_IN_JOB,
+     * nothing done. KEROSENE_BAD_ARG: no out_handle, a coordinate that isn't a number, or a key that isn't a model of that
+     * kind in this game build. KEROSENE_LIMIT: you already have Max Spawned Entities alive (Addon Settings > Limits).
+     * Other addons get KEROSENE_EVENT_ENTITY_SPAWNED for a vehicle or ped; the addon that called is not told (it has the handle). */
+    int32_t(KEROSENE_CALL* spawn_vehicle)(void* ctx, uint64_t model_key, float x, float y, float z, float heading, uint64_t out_handle[2]);
+    int32_t(KEROSENE_CALL* spawn_ped)(void* ctx, uint64_t model_key, float x, float y, float z, float heading, uint64_t out_handle[2]);
+    /* The same for an object (a prop, the create behind Spawn by Hash and the Spooner), placed exactly at x, y, z. */
+    int32_t(KEROSENE_CALL* spawn_object)(void* ctx, uint64_t model_key, float x, float y, float z, float heading, uint64_t out_handle[2]);
+
+    /* Deletes an entity your spawn calls made (from anywhere: no job needed). KEROSENE_OK when it is gone (or already was),
+     * KEROSENE_BAD_HANDLE when it isn't one of yours, KEROSENE_ERROR when the game kept it. */
+    int32_t(KEROSENE_CALL* delete_spawned)(void* ctx, const uint64_t handle[2]);
+
+    /* The 64-bit model key of a model name, as Kerosene's lists have it ("buffalo", "player_story000_00"); a name its lists
+     * don't have is hashed the way the game hashes model names. 0 for an empty or over-long name. From anywhere. */
+    uint64_t(KEROSENE_CALL* model_key)(void* ctx, const char* name);
+
+    /* What a model key is: KEROSENE_ENTITY_VEHICLE, _PED or _OBJECT (Kerosene's lists, else the game), or -1 when this game
+     * build has no such model. From anywhere (nothing is loaded). A few ped models are only known to the game once they've
+     * been requested: they answer -1 here, and spawn_ped still loads and makes them. */
+    int32_t(KEROSENE_CALL* model_kind)(void* ctx, uint64_t model_key);
+
+    /* Where the ped you control stands: out[0..2] x, y, z and out[3] its heading in radians. KEROSENE_ERROR when there is no
+     * player ped yet (a loading screen). From anywhere. */
+    int32_t(KEROSENE_CALL* get_player_position)(void* ctx, float out[4]);
 } KeroseneApiV1;
 
 typedef int32_t(KEROSENE_CALL* KeroseneAddonInfoFn)(KeroseneAddonInfoV1* out);

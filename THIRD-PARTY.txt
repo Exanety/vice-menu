@@ -2,13 +2,38 @@ Third-party material in VICE Menu
 =================================
 
 Kerosene (MIT) - https://github.com/ACDevkit/Kerosene
-  VICE Menu is a modified version of Kerosene 0.10.2-alpha, by ACDevkit and the Kerosene contributors. Licence: LICENSE.
+  VICE Menu is a modified version of Kerosene 0.12.1-alpha, by ACDevkit and the Kerosene contributors. Licence: LICENSE.
   The notes below are Kerosene's own. VICE Menu's zip has no DLLs, so the parts about zips and DLLs apply to Kerosene.
+
+Karma Control (MIT) - https://github.com/fartcannon420/karma-control
+  Player > Criminal Profile > Karma Changes (src/memtricks.cpp) follows Karma Control 1.1.x: the jump at the start of the
+  karma apply function (RVA 0x2848910, its 19-byte prologue), the amount scaled there, and the notice events 0x8A530A2D /
+  0x483D975D for a change whose sign was flipped.
+  Copyright (c) 2026 fartcannon420. Permission is hereby granted, free of charge, to any person obtaining a copy of this
+  software and associated documentation files (the "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+  Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The
+  above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+  Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+Armed While Prone (GPL-3.0, used as research) - worldsmith-prone-firing by Zyder99, based on worldsmith by worldsmithh
+  The two checks it changes for game build 1.0.2.1 (RVA 0x0077D0E0 and 0x00C7B0E8, their original and written bytes) are
+  from its patch table, rechecked against the game exe. No code of it is included; VICE's code (src/memtricks.cpp) is its own.
+
+No Idle Camera, Witness Reports, Wet Roads - found in the game exe for VICE (src/memtricks.cpp, src/weather.cpp)
+  Leads: Menyoo DX12 by joeplenty (the gameplay camera's idle fields 0xA74/0xA7C/0xA90 and the crime report settings
+  +0x10/+0x1C/+0x20, with the address in its tests) and VImenu (GPL-3.0: the native named SET_WIND_DIRECTION sets the
+  wetness override). Every address was found again and checked in the game exe; no code of theirs is included.
+
+Ideas from other menus (no code taken)
+  Some of VICE Menu's own options (src/tricks.cpp) follow ideas, native hashes and argument meanings found in
+  WorkshopVI-Trainer (GPL-3.0-or-later), worldsmith by worldsmithh (GPL-3.0-or-later; Prone follows the stance
+  calls of worldsmith-prone-firing by Zyder99), x3Vice by Alexr03 (MIT) and Menyoo DX12 by joeplenty (MIT). VICE Menu's code is its own.
 
 ViceHook (MIT) - https://github.com/0x000NULL/vicehook
   ViceHook.dll and, in the larp zip, bin\xinput1_4.dll (ViceHook's loader for larp) are built from the
-  larp-support branch of https://github.com/ACDevkit/vicehook: ViceHook 0.3.2 plus larp support
-  and SDL 3 pads, offered upstream as a pull request.
+  larp-support branch of https://github.com/ACDevkit/vicehook: ViceHook 0.3.2 plus larp support,
+  SDL 3 pads and console / reload keys you can change (reports 0.3.3), offered upstream as a pull request.
   Licence: ViceHook-LICENSE.txt. Its own third-party notes: ViceHook-NOTICE.md.
 
 SDL 3 (zlib) - https://libsdl.org, https://github.com/libsdl-org/SDL
@@ -53,6 +78,15 @@ Vehicle Mods: paint catalog and nitrous (MIT) - letilav0/VISE (docs/re-deep/vehi
   _GET_PURCHASABLE_PAINT_RGB 0xCC9674C536710C5C, _HAS_NITROUS 0xCAC43A3DF62352DD, _SET_NITROUS_LEVEL 0xF8608BD96BB7A1E7
   and _OVERRIDE_NITROUS_CAPACITY 0x20040CD6E8318D64. Kerosene's code (src/vehmods.cpp, src/vehcustom.cpp) is its own.
   https://github.com/letilav0/VISE
+
+Mod Shop part lists (MIT) - menyoo-dx12 v3.1.x (max_out_vehicle_lsc_mods), via fraustiz's issue #128 and Gamen0ut's
+  pull request #133
+  The Mod Shop (0.11.1) lists a vehicle's slots and the parts each slot accepts with the game's own functions that
+  menyoo-dx12 calls for game build 1.0.2.1: 0x03816DB0 (the car's slots), 0x03817190 (the parts for a slot) and
+  0x04D9C130 (the game's free for their data). Kerosene's code (src/vehmods.cpp, src/vehshop.cpp) is its own.
+
+Vehicle list check - DurtyFree/gta-vi-data-dumps (vehicles.json, build 1.0.2.1)
+  Used only to confirm that data/vehicles.txt lists every one of the game's 327 vehicle models; no data copied.
 
 Relationship and Criminal Profile (MIT) - oakboat/gta6master (src/player_progress.cpp)
   Relationship (0.10.1, pull request #57) sets Jason and Lucia's relationship the way gta6master does: the relationship
@@ -104,8 +138,28 @@ Body Shape method (GPL-3.0-or-later) - Modmee Character Editor by Modmee, built 
   The names of the game's body controls (the Body Shape slider labels) come from SixNG by holdmysocks
   (crates/sixng-core/src/bodyshape.rs, GPL-3.0), the library behind OpenVI by TheoBIET (GPL-3.0).
 
+Fight Like Your Character, Wear Their Look and Match Body (0.11.0; research only, no code included)
+  - letilav0/VISE (MIT, https://github.com/letilav0/VISE): the ped config flag numbers of game build 1.0.2.1 (the four
+    that keep a ped from fighting as the player: 25, 131, 197, 724), the brawling-style natives, and the protagonist
+    switch (_CHANGE_PLAYER_TO_PED into the other lead, and the waits around it) that Match Body uses.
+  - Sweet-Victory/protagonist-swap-mod (GPL-3.0-or-later): a lead staying themselves to the game in another
+    character's look, and that a lead built from another model lacks its brawling style.
+  - VIper (GPL-3.0-or-later, https://github.com/viper-community/viper): the ped attribute list its Ped Shared Assets
+    copies, behind the attribute ranks Fight Like Your Character copies.
+  Kerosene's code (src/asplayer.cpp, src/wearlook.cpp, src/looks.cpp, src/game.cpp) is its own.
+
+Ped bodies (data) - DurtyFree/gta-vi-data-dumps, https://github.com/DurtyFree/gta-vi-data-dumps
+  src/ped_bodies.inc (0.11.0) is generated from its peds.json (game build 1.0.2.1) by tools/re/gen_ped_bodies.py: for
+  each human model in peds.txt, the body it's built on (its FragName) and its scale, so Match Body can put a woman's
+  look on Lucia and a man's on Jason. Its ped data also showed which brawling style and health config the leads use.
+
+Ped categories (data) - DurtyFree/gta-vi-data-dumps, https://github.com/DurtyFree/gta-vi-data-dumps
+  Kerosene\peds.txt (0.12.0) is sorted by tools/gen_ped_categories.py from its peds.json (game build 1.0.2.1): each
+  ped's personality, relationship group and loadout put mission peds with gangs, police, security, military and the
+  rest; 2,164 of its unnamed records were named by matching their hashes against the name list below.
+
 Model names (MIT) - ViceViewerVI / OpenVI-CE public GTA VI name list.
-  Kerosene\vehicles.txt and Kerosene\peds.txt.
+  Kerosene\vehicles.txt and Kerosene\peds.txt; the drawable names behind the NPC gear names in Extra Pieces (0.12.0).
 
 Blip natives and names (MIT) - openrage, https://github.com/ragetools/openrage
   Game Minimap Blips use what openrage's GTA VI NativeDB and name lists (assets/gta6_script_names) record for
@@ -123,3 +177,35 @@ GTA VI Landmarks Data (CC BY 4.0)
   Used for: the positions in Kerosene\locations.txt.
   Changes: reformatted for Kerosene, regions and categories added, only places with a position kept.
   License: https://creativecommons.org/licenses/by/4.0/
+
+Armour Vest - worldsmith by worldsmithh (GPL-3.0-or-later)
+  The Armour Vest (0.11.0, from SixEyedVixen's pull request #68) sets the player's armour profile the way worldsmith
+  does: the unnamed native 0x3A50383585BB93AA with joaat("standard_player_armour"), after the Wardrobe's Body Armor
+  vest is on. Only that call and its argument are used; Kerosene's code (src/player.cpp) is its own.
+  https://github.com/worldsmithh/WorldSmithTrainerVI
+
+Objects (Spawn by Hash, 0.12.0) - ViceHook's spawning notes, with ScriptHook VI's (CC BY 4.0)
+  Objects are created the way ViceHook's spawnObject creates them (https://github.com/ACDevkit/vicehook, docs/SPAWNING.md:
+  the object create task 0x5A67CA801EB43EC7 and VI_CREATE_OBJECT_ASYNC's cells), which builds on ScriptHook VI's
+  published notes (https://github.com/modpapi/scripthook-vi). Kyuhl wrote the same create for Kerosene first, for his
+  Spooner (github.com/Kyuhl, pull request #106). Kerosene's code (src/spawn.cpp, src/game.cpp) is its own.
+
+Training Levels: muscle and weight - worldsmith by worldsmithh (core/src/body.rs, GPL-3.0-or-later, used as research)
+  Health & Fitness (0.12.0) reads Jason's and Lucia's muscle (stat 29) and weight (stat 14) through the reader
+  0x5BEA2E0B99571F5A, the stats worldsmith documents; strength changes set the muscle with 0xC9441974E6FA0BD7, which
+  Syarx found for Kerosene (github.com/Syarx, pull request #100). Max health (30), max stamina (31) and the +10 per
+  level are codeApe-7's research (pull request #160), checked against the 1.0.2.1 Game Modes and Shared script
+  listings on leonidapedia.wiki. Only those numbers are used; no worldsmith code is included, and Kerosene's code
+  (src/training_data.cpp, src/training_menu.cpp, from Daniel210191's pull request #134) is its own.
+  https://github.com/worldsmithh/WorldSmithTrainerVI
+
+Heat tier hashes - worldsmith by worldsmithh (core/src/wanted.rs, GPL-3.0-or-later)
+  Clear Heat recognizes a police record by its heat tier, one of the six criminal-status hashes worldsmith lists
+  (0xDCE6E966, 0xB846A9F9, 0x79899614, 0x622EEB4E, 0x5D81EFFB, 0x9326A70C). Only those values are used; no worldsmith
+  code is (worldsmith's own heat clear goes through natives, which didn't clear it on 1.0.2.1). The record layout was
+  found in game (Gamen0ut, pull request #62). https://github.com/worldsmithh/WorldSmithTrainerVI
+
+Character widths - Selawik by Microsoft (SIL Open Font License 1.1)
+  The menu measures text with each character's advance width (src/ui.cpp kAdvance, 0.11.0), taken from Selawik, the
+  open font Microsoft made to Segoe UI's metrics (Regular and Bold, interpolated for Semibold). Only those numbers are
+  used; no font file is shipped. https://github.com/microsoft/Selawik

@@ -239,7 +239,7 @@ static Result landImpl(Request r) {
     const float homeHeading = game::heading(e);
     if (r.remember) bookmarks::rememberSpot();
     g_watch.on = false;
-    const std::string label = r.label.empty() ? std::string("there") : r.label;
+    const std::string label = r.label.empty() ? i18n::tr("there") : r.label;
     const float x = r.to.x, y = r.to.y;
 
     if (r.mode == Mode::Exact) {

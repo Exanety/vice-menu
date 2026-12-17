@@ -199,11 +199,11 @@ void toggleRow(ui::Menu& m) {
              "Fly through anything, on foot or in a vehicle. Left / Right set the speed. WASD move, Space/E up, Ctrl/Q down, "
              "Shift faster, Alt slower.",
              [] { setActive(g_want); })
-        .with(&g_speed, 0.1f, 10.0f, 0.1f, "%.1fx", [] { savePrefs(); });
+        .with(&g_speed, 0.1f, 10.0f, 0.1f, "%.1fx", [] { savePrefs(); }).noSave();  // never on by itself at a game start
 }
 
 void tick(double now, float dt) {
-    if (ui::keyPressed(ui::hotkey(ui::Hotkey::Noclip)) && !ui::textInputActive() && !ui::capturingKey()) {
+    if (ui::hotkeyPressed(ui::Hotkey::Noclip)) {
         setActive(!g_want);
         if (!freecam::active()) util::notify(g_want ? "Noclip on" : "Noclip off");
     }
@@ -228,6 +228,7 @@ void tick(double now, float dt) {
         else grab(me, Ped{});
     }
     pads::block(VH_BLOCK_KEYBOARD | (ui::isOpen() ? VH_BLOCK_PAD_NAV : 0));  // WASD must not walk or drive
+    pads::keepCameraPad(false);  // 0.12.0: nor the left stick and triggers; the right stick still turns the game's camera
     fly(now, dt);
 }
 
